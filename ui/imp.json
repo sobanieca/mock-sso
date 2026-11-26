@@ -1,0 +1,8 @@
+{
+  "version": "0.1.5",
+  "map": "src/app-map.js",
+  "mocks": {
+    "folder": "mocks",
+    "enabled": true
+  }
+}

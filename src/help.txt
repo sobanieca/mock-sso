@@ -1,0 +1,41 @@
+mock-sso - a local SAML 2.0 and OpenID Connect identity provider for testing
+single sign-on. Pick who signs in on a login page instead of typing passwords.
+
+Usage:
+  mock-sso [options]        Start the identity provider
+  mock-sso skill [--init]   Print the instructions for AI agents, or write
+                            them as a skill (/mock-sso)
+  mock-sso update           Update mock-sso to the latest version
+
+Options:
+  -p, --port <port>         Port to listen on (default 9090)
+  -t, --tunnel <url>        The public URL of a tunnel to this port, such as
+                            https://abc.tunnelr.dev. Every URL of the issuer,
+                            the metadata and the endpoints uses it
+      --users <file>        Seed users from a JSON file (can repeat)
+  -u, --user <email>        Seed one user by email (can repeat)
+  -h, --help                Show this help
+  -v, --version             Show the version
+
+Open http://localhost:<port> for the settings to paste into your app: the
+OIDC issuer and endpoints, the SAML metadata, SSO URL and certificate.
+
+Any client ID, client secret and redirect URI is accepted. The users live in
+the browser (localStorage) of the address you open, so every port and every
+tunnel has its own list. Seeded users are added to it on the first visit.
+
+A users file is a JSON array:
+
+  [
+    { "email": "ada@example.com", "name": "Ada Lovelace",
+      "attributes": { "groups": ["admins"], "department": "R&D" } }
+  ]
+
+"sub" defaults to the email and "name" to the part of the email before @.
+
+The signing key and its certificate are made on the first run and kept in
+~/.mock-sso (signing-key.pem, certificate.pem). Delete them to get a new key.
+
+Environment:
+  MOCK_SSO_NO_UPDATE_CHECK=1   Disable the daily check for new versions
+  NO_COLOR=1                   Disable colored output

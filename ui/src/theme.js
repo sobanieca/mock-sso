@@ -1,0 +1,22 @@
+export default {
+  name: 'mock-sso-light',
+  label: 'Light',
+  base: 'imp-light',
+  tokens: {
+    'font-family': "'Sora', system-ui, sans-serif",
+    'color-primary': '#5b3df5',
+    'color-on-primary': '#ffffff',
+    'color-secondary': '#55587a',
+    'color-surface': '#ffffff',
+    'color-surface-sunken': '#f3f2fe',
+    'color-surface-hover': '#ebe8ff',
+    'color-text': '#11122b',
+    'color-heading': '#170f4d',
+    'color-border': '#e0ddf6',
+    'background-app': "#f6f5ff url('/backdrop-light.svg') center / cover no-repeat fixed",
+    'radius-item': '0.75rem',
+    'radius-container': '1.25rem',
+    'color-shadow': '#3b2bb3',
+    loader: 'dots',
+  },
+}

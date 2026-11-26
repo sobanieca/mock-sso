@@ -1,0 +1,13 @@
+# Development tasks.
+[alias]
+xtask = "run --quiet --package xtask --"
+# Run mock-sso from source: cargo mock-sso <args>. The fast profile skips LTO for quick rebuilds.
+mock-sso = "run --quiet --profile fast --package mock-sso --"
+# Formatting, lints and tests: run before committing.
+verify = "xtask verify"
+# Build ui/ with imp into ui/dist, which build.rs embeds into the server.
+build-ui = "xtask build-ui"
+# Build the UI and start mock-sso with a seeded user.
+dev = "xtask dev"
+# Start mock-sso on a free port and run scripts/smoke-test.sh against it.
+smoke = "xtask smoke"

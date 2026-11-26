@@ -1,0 +1,47 @@
+[package]
+name = "mock-sso"
+version = "0.1.0"
+edition = "2024"
+description = "A local SAML 2.0 and OpenID Connect identity provider for testing single sign-on"
+license = "MIT"
+repository = "https://github.com/sobanieca/mock-sso"
+publish = false
+
+[dependencies]
+flate2 = "1.1"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+sha1 = "0.11"
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+
+[workspace]
+members = ["xtask"]
+
+# RSA in a debug build is slow enough to stall the tests: key generation and
+# signing run optimized in every profile.
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+
+[profile.dev.package.crypto-primes]
+opt-level = 3
+
+[profile.dev.package.rsa]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.ring]
+opt-level = 3
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# `cargo mock-sso`: an optimized build without LTO, for quick rebuilds.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

@@ -1,0 +1,35 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 1600 1000"
+  preserveAspectRatio="xMidYMid slice"
+>
+  <defs>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="90" />
+    </filter>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#5b3df5" fill-opacity="0.09" />
+    </pattern>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0.85" />
+    </linearGradient>
+    <mask id="dotsMask">
+      <rect width="1600" height="1000" fill="url(#fade)" />
+    </mask>
+  </defs>
+  <rect width="1600" height="1000" fill="#f6f5ff" />
+  <g filter="url(#blur)">
+    <circle cx="180" cy="80" r="320" fill="#8b5cf6" fill-opacity="0.32" />
+    <circle cx="1450" cy="180" r="300" fill="#22d3ee" fill-opacity="0.26" />
+    <circle cx="1150" cy="950" r="340" fill="#f472b6" fill-opacity="0.22" />
+    <circle cx="420" cy="900" r="260" fill="#6366f1" fill-opacity="0.18" />
+  </g>
+  <rect width="1600" height="1000" fill="url(#dots)" mask="url(#dotsMask)" />
+  <g fill="none" stroke="#5b3df5" stroke-opacity="0.08" stroke-width="1.5">
+    <circle cx="1380" cy="760" r="140" />
+    <circle cx="1380" cy="760" r="220" />
+    <circle cx="1380" cy="760" r="300" />
+    <circle cx="1380" cy="760" r="380" />
+  </g>
+</svg>

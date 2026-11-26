@@ -1,0 +1,35 @@
+# Architecture decisions
+
+Each file is one accepted decision. Presence means accepted. There are no numbers and no status
+field. When a decision changes, replace the file. When it is dropped, delete the file.
+
+## Runtime
+
+| Decision | Summary |
+| --- | --- |
+| [rust-binary-with-few-dependencies](rust-binary-with-few-dependencies.md) | one Rust binary; `rsa`, `sha1`, `flate2`, `getrandom`, `ureq` |
+| [signing-key-in-the-mock-sso-folder](signing-key-in-the-mock-sso-folder.md) | one RSA key and certificate, made once, kept in `~/.mock-sso` |
+| [one-base-url-and-the-tunnel-flag](one-base-url-and-the-tunnel-flag.md) | every URL starts with `localhost:<port>` or the `--tunnel` URL |
+
+## Protocols
+
+| Decision | Summary |
+| --- | --- |
+| [any-client-is-accepted](any-client-is-accepted.md) | no client registry; claims do not depend on scopes |
+| [canonical-xml-by-construction](canonical-xml-by-construction.md) | SAML XML is written in exc-c14n form and signed as written |
+| [no-session](no-session.md) | every sign-in shows the login page; logout only redirects |
+
+## Sign-in
+
+| Decision | Summary |
+| --- | --- |
+| [the-login-page-drives-every-sign-in](the-login-page-drives-every-sign-in.md) | requests wait for `/login`; a JSON API finishes them |
+| [users-live-in-the-browser](users-live-in-the-browser.md) | users in localStorage, one list per address; seeds added once |
+| [keyboard-first-login-page](keyboard-first-login-page.md) | a focused listbox; Enter signs in as the last used user |
+| [responses-edited-on-the-login-page](responses-edited-on-the-login-page.md) | a draft of the response to edit; mock-sso signs what is sent |
+
+## Testing
+
+| Decision | Summary |
+| --- | --- |
+| [a-smoke-test-of-a-running-instance](a-smoke-test-of-a-running-instance.md) | `scripts/smoke-test.sh` checks any running instance with openssl |

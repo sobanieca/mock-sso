@@ -1,0 +1,27 @@
+# One base URL, set by --tunnel
+
+## Context
+
+mock-sso is used locally and through a tunnel, where an app on the internet reaches it at a public
+URL. The OIDC issuer and the SAML entity ID must be one fixed value: tokens and metadata name it,
+and apps compare it.
+
+## Decision
+
+**Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`, or the URL
+passed with `--tunnel`.**
+
+- The base URL is not guessed from `Host` or `X-Forwarded-*` headers: a request through the tunnel
+  and one from localhost would get different issuers.
+- Redirects inside mock-sso (to the login page, the error page) are relative, so the browser stays
+  on the address it used.
+- mock-sso listens on `127.0.0.1` only; the tunnel client connects there. With `--tunnel` it
+  warns that anyone who reaches the tunnel can sign in.
+- The port defaults to 9090 and is not remembered between runs, because several instances run on
+  different ports.
+
+## Consequences
+
+- Locally, the setup page on `localhost` shows the tunnel URLs to paste into the app.
+- An app that reaches mock-sso by another name (such as a container name) needs a tunnel URL
+  both it and the browser can reach.

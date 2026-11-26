@@ -1,0 +1,22 @@
+export default {
+  name: 'mock-sso-dark',
+  label: 'Dark',
+  base: 'imp-dark',
+  tokens: {
+    'font-family': "'Sora', system-ui, sans-serif",
+    'color-primary': '#a594ff',
+    'color-on-primary': '#120c33',
+    'color-secondary': '#b4b2d8',
+    'color-surface': '#17162e',
+    'color-surface-sunken': '#100f24',
+    'color-surface-hover': '#232046',
+    'color-text': '#ecebff',
+    'color-heading': '#f6f5ff',
+    'color-border': '#2e2b55',
+    'background-app': "#0b0a1a url('/backdrop-dark.svg') center / cover no-repeat fixed",
+    'radius-item': '0.75rem',
+    'radius-container': '1.25rem',
+    'color-shadow': '#000000',
+    loader: 'dots',
+  },
+}
