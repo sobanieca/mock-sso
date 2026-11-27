@@ -1,6 +1,7 @@
 mod app;
 mod args;
 mod base64;
+mod certificate;
 mod colors;
 mod context;
 mod delivery;
@@ -15,6 +16,7 @@ mod random;
 mod saml;
 mod settings;
 mod skill;
+mod ssl;
 mod store;
 mod time;
 mod ui_assets;
@@ -35,7 +37,7 @@ fn fail(message: &str) -> ! {
 }
 
 fn seed_users(options: &args::Options) -> Result<Vec<User>, String> {
-    let mut seeded: Vec<User> = Vec::new();
+    let mut seeded: Vec<User> = users::default_users();
     for path in &options.users_files {
         seeded.extend(users::read_seed_file(path)?);
     }
@@ -69,12 +71,25 @@ fn serve(args: &[String]) {
             settings::data_dir().unwrap_or_default().display()
         );
     }
-    let local_url = format!("http://localhost:{}", options.port);
+    let scheme = if options.ssl { "https" } else { "http" };
+    let local_url = format!("{scheme}://localhost:{}", options.port);
     let base_url = options.tunnel.clone().unwrap_or_else(|| local_url.clone());
+    let ssl = options.ssl.then(|| {
+        let ssl = ssl::load_or_generate(&ssl::hosts(options.tunnel.as_deref()))
+            .unwrap_or_else(|message| fail(&message));
+        if ssl.made_ca {
+            println!(
+                "Made a new SSL certificate authority: {}",
+                ssl.ca_path.display()
+            );
+        }
+        ssl
+    });
     context::init(Context {
         base_url: base_url.clone(),
         port: options.port,
         tunnel: options.tunnel.is_some(),
+        ssl_ca: ssl.as_ref().map(|ssl| ssl.ca_pem.clone()),
         keys,
         seed_users,
     });
@@ -91,6 +106,27 @@ fn serve(args: &[String]) {
     if seeded > 0 {
         println!("  Seeded users    {seeded}");
     }
+    if let Some(ssl) = &ssl {
+        let ca_url = format!("{base_url}/ssl/ca.pem");
+        println!("  SSL CA          {}", ssl.ca_path.display());
+        println!("                  {ca_url}");
+        println!();
+        println!("SSL is on: trust the CA once on every machine that calls mock-sso");
+        println!("(the browser and the server of your app), for example:");
+        if options.tunnel.is_some() {
+            println!("  curl -k -o mock-sso-ca.pem {ca_url}");
+            println!("  NODE_EXTRA_CA_CERTS=$PWD/mock-sso-ca.pem node app.js");
+        } else {
+            println!(
+                "  NODE_EXTRA_CA_CERTS={} node app.js",
+                ssl.ca_path.display()
+            );
+        }
+        println!(
+            "More (Linux, macOS, Java, Python): {} or the setup page, SSL tab",
+            colors::bold("mock-sso --help")
+        );
+    }
     println!();
     if options.tunnel.is_some() {
         println!(
@@ -104,7 +140,7 @@ fn serve(args: &[String]) {
     }
 
     update::check_in_background();
-    http::serve(listener, app::handle);
+    http::serve(listener, app::handle, ssl.map(|ssl| ssl.config));
 }
 
 fn main() {

@@ -45,6 +45,7 @@ pub fn handle(request: &Request) -> Response {
         ("/saml/sso", _, true) => Some(endpoints::saml_sso::handle),
         ("/saml/idp-initiated", true, _) => Some(endpoints::saml_idp_initiated::handle),
         ("/api/info", true, _) => Some(endpoints::server_info::handle),
+        ("/ssl/ca.pem", true, _) => Some(endpoints::ssl_ca::handle),
         _ => None,
     };
     if let Some(handler) = handler {

@@ -292,7 +292,7 @@
         </div>
         <div class="point">
           <h3>Users you pick</h3>
-          <p>Keep users with any attributes in the browser, one list per port. The last used one comes first. Seed a list with <code>--users users.json</code>.</p>
+          <p>Keep users with any attributes in the browser, one list per port. The last used one comes first. Jane Doe and John Doe of acme.com are there from the start; seed more with <code>--users users.json</code>.</p>
         </div>
         <div class="point">
           <h3>Keyboard first</h3>
@@ -335,13 +335,13 @@
           <div class="mode">
             <h3>Through a tunnel</h3>
             <ol>
-              <li>Open a tunnel to the port, with tunnelr, ngrok or cloudflared</li>
-              <li>Start it with the public URL: <code>mock-sso --tunnel https://abc.tunnelr.dev</code></li>
+              <li>Open a tunnel to the port with <a href="https://github.com/sobanieca/tunnelr">tunnelr</a>: <code>tunnelr my-vps:20185 -p 30185:9090</code></li>
+              <li>Start it with the public address: <code>mock-sso --tunnel 1.2.3.4:30185</code>, or over HTTPS: <code>mock-sso --ssl --tunnel 1.2.3.4:30185</code></li>
               <li>Configure the app on the internet with that URL</li>
             </ol>
           </div>
         </div>
-        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
+        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. With <code>--ssl</code> mock-sso serves HTTPS from its own certificate authority, made once and kept in <code>~/.mock-sso/ssl-ca.pem</code>: trust it once on the machines that call mock-sso, and every new tunnel address is covered. On start mock-sso prints where to download it (<code>&lt;base url&gt;/ssl/ca.pem</code>) and how to trust it in your app, for example with <code>NODE_EXTRA_CA_CERTS</code>. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
       </section>
 
       <section class="install">

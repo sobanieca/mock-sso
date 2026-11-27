@@ -118,3 +118,22 @@ test('an expired sign-in says so', async ({ page, baseUrl }) => {
   const heading = await page.waitForSelector('h1')
   expect(await heading.evaluate((node) => node.textContent)).toEqual('This sign-in has expired')
 })
+
+test('downloads the users as a --users file', async ({ page, baseUrl }) => {
+  await page.goto(`${baseUrl}/users`)
+  const download = '::-p-aria(Download the users as a --users file)'
+  await page.waitForSelector(download)
+  await page.evaluate(() => {
+    URL.revokeObjectURL = () => {}
+    HTMLAnchorElement.prototype.click = function () {
+      window.saved = { name: this.download, href: this.href }
+    }
+  })
+  await page.click(download)
+  const saved = await page.evaluate(async () => ({
+    name: window.saved.name,
+    text: await (await fetch(window.saved.href)).text(),
+  }))
+  expect(saved.name).toEqual('mock-sso-users.json')
+  expect(JSON.parse(saved.text).map((user) => user.email)).toContain('ada.lovelace@example.com')
+})

@@ -1,7 +1,9 @@
 // The users of the login page: plain data kept in localStorage, one list per
 // address of mock-sso (each port and each tunnel is its own origin).
 
-export const newId = () => crypto.randomUUID()
+import { randomHex } from './random.js'
+
+export const newId = () => randomHex()
 
 // An attribute value as the person typed it: a JSON array or object stays
 // JSON, anything else is text.

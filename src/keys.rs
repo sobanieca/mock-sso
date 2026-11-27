@@ -4,7 +4,9 @@
 //! that trusts the certificate or the JWKS keeps working after a restart and
 //! on every port.
 
-use crate::{base64, der, random, settings, time};
+use crate::base64;
+use crate::certificate::{Certificate, pem, pem_body, write, write_private};
+use crate::settings;
 use rsa::pkcs8::{DecodePrivateKey, EncodePrivateKey, EncodePublicKey};
 use rsa::sha2::{Digest, Sha256};
 use rsa::traits::PublicKeyParts;
@@ -15,8 +17,6 @@ const KEY_FILE: &str = "signing-key.pem";
 const CERTIFICATE_FILE: &str = "certificate.pem";
 const KEY_BITS: usize = 2048;
 const CERTIFICATE_YEARS: u64 = 20;
-const SHA256_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b];
-const COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
 
 pub struct Keys {
     private_key: PrivateKey,
@@ -27,75 +27,17 @@ pub struct Keys {
     pub kid: String,
 }
 
-fn pem(label: &str, der: &[u8]) -> String {
-    let body = base64::encode(der);
-    let lines: Vec<&str> = body
-        .as_bytes()
-        .chunks(64)
-        .map(|line| std::str::from_utf8(line).unwrap_or_default())
-        .collect();
-    format!(
-        "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
-        lines.join("\n")
-    )
-}
-
-fn pem_body(text: &str, label: &str) -> Option<Vec<u8>> {
-    let begin = format!("-----BEGIN {label}-----");
-    let end = format!("-----END {label}-----");
-    let start = text.find(&begin)? + begin.len();
-    let stop = text[start..].find(&end)? + start;
-    base64::decode(&text[start..stop]).ok()
-}
-
-fn name(common_name: &str) -> Vec<u8> {
-    der::sequence(&[der::set(&[der::sequence(&[
-        der::object_identifier(COMMON_NAME),
-        der::utf8_string(common_name),
-    ])])])
-}
-
-fn asn1_time(seconds: u64) -> Vec<u8> {
-    let (tag, text) = time::asn1(seconds);
-    der::tagged(tag, text.as_bytes())
-}
-
 /// A version 1 certificate: SAML needs the key in a certificate, nothing in
 /// it is checked against a chain.
 fn self_signed_certificate(private_key: &PrivateKey) -> Result<Vec<u8>, String> {
-    let algorithm = der::sequence(&[der::object_identifier(SHA256_WITH_RSA), der::null()]);
-    let mut serial = random::bytes(16);
-    serial[0] &= 0x7f;
-    let now = time::now();
-    let not_before = now.saturating_sub(24 * 60 * 60);
-    let not_after = now + CERTIFICATE_YEARS * 365 * 24 * 60 * 60;
-    let public_key_info = private_key
-        .to_public_key()
-        .to_public_key_der()
-        .map_err(|err| err.to_string())?;
-    let to_be_signed = der::sequence(&[
-        der::unsigned_integer(&serial),
-        algorithm.clone(),
-        name("mock-sso"),
-        der::sequence(&[asn1_time(not_before), asn1_time(not_after)]),
-        name("mock-sso"),
-        public_key_info.as_bytes().to_vec(),
-    ]);
-    let signature = private_key
-        .pkcs1v15_sign::<Sha256>(&to_be_signed)
-        .map_err(|err| err.to_string())?;
-    Ok(der::sequence(&[
-        to_be_signed,
-        algorithm,
-        der::bit_string(&signature),
-    ]))
-}
-
-fn write_private(path: &Path, content: &str) -> Result<(), String> {
-    std::fs::write(path, content).map_err(|err| format!("{}: {err}", path.display()))?;
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
-        .map_err(|err| format!("{}: {err}", path.display()))
+    Certificate {
+        issuer: "mock-sso",
+        subject: "mock-sso",
+        subject_key: private_key,
+        days: CERTIFICATE_YEARS * 365,
+        extensions: Vec::new(),
+    }
+    .sign(private_key)
 }
 
 fn generate(dir: &Path) -> Result<(PrivateKey, Vec<u8>), String> {
@@ -106,9 +48,10 @@ fn generate(dir: &Path) -> Result<(PrivateKey, Vec<u8>), String> {
     std::fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
     let key_der = private_key.to_pkcs8_der().map_err(|err| err.to_string())?;
     write_private(&dir.join(KEY_FILE), &pem("PRIVATE KEY", key_der.as_bytes()))?;
-    let certificate_path = dir.join(CERTIFICATE_FILE);
-    std::fs::write(&certificate_path, pem("CERTIFICATE", &certificate))
-        .map_err(|err| format!("{}: {err}", certificate_path.display()))?;
+    write(
+        &dir.join(CERTIFICATE_FILE),
+        &pem("CERTIFICATE", &certificate),
+    )?;
     Ok((private_key, certificate))
 }
 
@@ -205,13 +148,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_pem() {
-        let text = pem("CERTIFICATE", &[1, 2, 3]);
-        assert_eq!(
-            text,
-            "-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----\n"
-        );
-        assert_eq!(pem_body(&text, "CERTIFICATE").unwrap(), [1, 2, 3]);
+    fn formats_fingerprints() {
         assert_eq!(fingerprint(&[0xab, 0x01]), "AB:01");
     }
 }

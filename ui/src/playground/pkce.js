@@ -8,8 +8,17 @@ const base64Url = (bytes) =>
 
 export const randomString = () => base64Url(crypto.getRandomValues(new Uint8Array(32)))
 
+// S256 needs crypto.subtle, which a plain http origin does not have: there
+// the challenge is the verifier itself (plain).
 export const challengeOf = async (verifier) =>
-  base64Url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
+  crypto.subtle
+    ? {
+        challenge: base64Url(
+          await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)),
+        ),
+        method: 'S256',
+      }
+    : { challenge: verifier, method: 'plain' }
 
 // The claims of a JWT, without checking its signature.
 export const decodeJwt = (token) => {

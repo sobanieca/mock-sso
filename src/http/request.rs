@@ -3,6 +3,8 @@ use crate::json;
 
 pub struct Request {
     pub method: String,
+    /// The path and query as the client sent them.
+    pub target: String,
     /// The decoded path, e.g. `/docs/a b.md`.
     pub path: String,
     /// The query string without the leading `?`.
@@ -18,6 +20,7 @@ impl Request {
         let (raw_path, raw_query) = target.split_once('?').unwrap_or((target, ""));
         Request {
             method: method.to_string(),
+            target: target.to_string(),
             path: url::decode_path(raw_path),
             raw_query: raw_query.to_string(),
             version: version.to_string(),

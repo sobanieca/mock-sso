@@ -1,8 +1,10 @@
 use super::request::Request;
 use super::response::{Body, Response, reason_phrase};
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
 use std::time::Duration;
 
 const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
@@ -13,10 +15,43 @@ const MAX_BODY_LENGTH: u64 = 16 * 1024 * 1024;
 
 pub type Handler = fn(&Request) -> Response;
 
-/// Serves every connection on its own thread.
-pub fn serve(listener: TcpListener, handler: Handler) {
+const TLS_HANDSHAKE: u8 = 0x16;
+
+/// Serves every connection on its own thread, over TLS when `tls` is set. A
+/// plain HTTP request to a TLS port is redirected to `https://`.
+pub fn serve(listener: TcpListener, handler: Handler, tls: Option<Arc<ServerConfig>>) {
     for stream in listener.incoming().flatten() {
-        std::thread::spawn(move || handle_connection(stream, handler));
+        let tls = tls.clone();
+        std::thread::spawn(move || {
+            let _ = stream.set_read_timeout(Some(IDLE_TIMEOUT));
+            let _ = stream.set_nodelay(true);
+            match tls {
+                None => drop(handle_connection(stream, handler)),
+                Some(_) if !starts_with_tls_handshake(&stream) => {
+                    drop(handle_connection(stream, redirect_to_https))
+                }
+                Some(config) => {
+                    let Ok(connection) = ServerConnection::new(config) else {
+                        return;
+                    };
+                    let mut tls = handle_connection(StreamOwned::new(connection, stream), handler);
+                    tls.conn.send_close_notify();
+                    let _ = tls.flush();
+                }
+            }
+        });
+    }
+}
+
+fn starts_with_tls_handshake(stream: &TcpStream) -> bool {
+    let mut first = [0u8; 1];
+    matches!(stream.peek(&mut first), Ok(1)) && first[0] == TLS_HANDSHAKE
+}
+
+fn redirect_to_https(request: &Request) -> Response {
+    match request.header("host") {
+        Some(host) => Response::redirect(&format!("https://{host}{}", request.target)),
+        None => Response::text(400, "This port serves HTTPS"),
     }
 }
 
@@ -31,20 +66,20 @@ impl From<io::Error> for ReadError {
     }
 }
 
-fn handle_connection(stream: TcpStream, handler: Handler) {
-    let _ = stream.set_read_timeout(Some(IDLE_TIMEOUT));
-    let _ = stream.set_nodelay(true);
-    let Ok(mut writer) = stream.try_clone() else {
-        return;
-    };
+fn handle_connection<S: Read + Write>(stream: S, handler: Handler) -> S {
     let mut reader = BufReader::new(stream);
+    serve_requests(&mut reader, handler);
+    reader.into_inner()
+}
+
+fn serve_requests<S: Read + Write>(reader: &mut BufReader<S>, handler: Handler) {
     loop {
-        let request = match read_request(&mut reader, &mut writer) {
+        let request = match read_request(reader) {
             Ok(request) => request,
             Err(ReadError::Closed) => return,
             Err(ReadError::Bad(status, message)) => {
                 let response = Response::text(status, message);
-                let _ = write_response(&mut writer, response, false, false);
+                let _ = write_response(reader.get_mut(), response, false, false);
                 return;
             }
         };
@@ -52,7 +87,7 @@ fn handle_connection(stream: TcpStream, handler: Handler) {
         let is_head = request.method == "HEAD";
         let response = std::panic::catch_unwind(AssertUnwindSafe(|| handler(&request)))
             .unwrap_or_else(|_| Response::text(500, "Internal Server Error"));
-        if write_response(&mut writer, response, is_head, keep_alive).is_err() || !keep_alive {
+        if write_response(reader.get_mut(), response, is_head, keep_alive).is_err() || !keep_alive {
             return;
         }
     }
@@ -77,10 +112,7 @@ fn read_line(reader: &mut impl BufRead) -> Result<String, ReadError> {
     Ok(String::from_utf8_lossy(&line).into_owned())
 }
 
-fn read_request(
-    reader: &mut BufReader<TcpStream>,
-    writer: &mut TcpStream,
-) -> Result<Request, ReadError> {
+fn read_request<S: Read + Write>(reader: &mut BufReader<S>) -> Result<Request, ReadError> {
     let mut request_line = read_line(reader)?;
     while request_line.is_empty() {
         request_line = read_line(reader)?;
@@ -122,7 +154,9 @@ fn read_request(
         .header("expect")
         .is_some_and(|expect| expect.eq_ignore_ascii_case("100-continue"))
     {
+        let writer = reader.get_mut();
         writer.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+        writer.flush()?;
     }
 
     let is_chunked = request
@@ -147,7 +181,7 @@ fn read_request(
     Ok(request)
 }
 
-fn read_chunked_body(reader: &mut BufReader<TcpStream>) -> Result<Vec<u8>, ReadError> {
+fn read_chunked_body(reader: &mut BufReader<impl Read>) -> Result<Vec<u8>, ReadError> {
     let mut body = Vec::new();
     loop {
         let size_line = read_line(reader)?;
@@ -168,7 +202,7 @@ fn read_chunked_body(reader: &mut BufReader<TcpStream>) -> Result<Vec<u8>, ReadE
 }
 
 fn write_response(
-    writer: &mut TcpStream,
+    writer: &mut impl Write,
     response: Response,
     is_head: bool,
     keep_alive: bool,

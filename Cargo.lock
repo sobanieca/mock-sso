@@ -273,11 +273,12 @@ dependencies = [
 
 [[package]]
 name = "mock-sso"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "getrandom 0.4.3",
  "rsa",
+ "rustls",
  "sha1",
  "ureq",
 ]

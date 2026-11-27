@@ -22,6 +22,7 @@ const startOidc = async (pending, { loginHint, initiated = false } = {}) => {
   const state = randomString()
   const nonce = randomString()
   pending.set({ verifier, state, nonce, initiated })
+  const { challenge, method } = await challengeOf(verifier)
   const query = new URLSearchParams({
     client_id: CLIENT_ID,
     redirect_uri: playgroundUrl(),
@@ -29,8 +30,8 @@ const startOidc = async (pending, { loginHint, initiated = false } = {}) => {
     scope: 'openid profile email offline_access',
     state,
     nonce,
-    code_challenge: await challengeOf(verifier),
-    code_challenge_method: 'S256',
+    code_challenge: challenge,
+    code_challenge_method: method,
   })
   if (loginHint) query.set('login_hint', loginHint)
   leaveFor(`/oidc/authorize?${query}`)

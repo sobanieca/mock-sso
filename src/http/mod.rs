@@ -1,6 +1,6 @@
 //! A small HTTP/1.1 server built on `std::net`: keep-alive connections, one
-//! thread per connection, `Content-Length` and chunked request bodies, and
-//! responses from memory.
+//! thread per connection, `Content-Length` and chunked request bodies,
+//! responses from memory, and TLS with rustls for `--ssl`.
 
 mod request;
 mod response;

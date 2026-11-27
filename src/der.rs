@@ -1,5 +1,5 @@
-//! The DER encoding of the few ASN.1 types of a self-signed X.509
-//! certificate.
+//! The DER encoding of the few ASN.1 types of the X.509 certificates
+//! mock-sso makes.
 
 fn length(length: usize) -> Vec<u8> {
     if length < 0x80 {
@@ -55,6 +55,14 @@ pub fn null() -> Vec<u8> {
 
 pub fn utf8_string(text: &str) -> Vec<u8> {
     tagged(0x0c, text.as_bytes())
+}
+
+pub fn boolean(value: bool) -> Vec<u8> {
+    vec![0x01, 0x01, if value { 0xff } else { 0x00 }]
+}
+
+pub fn octet_string(bytes: &[u8]) -> Vec<u8> {
+    tagged(0x04, bytes)
 }
 
 pub fn bit_string(bytes: &[u8]) -> Vec<u8> {

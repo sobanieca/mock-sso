@@ -46,7 +46,7 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
 (`src/keys.rs`), sets the context (`src/context.rs`: base URL, port, key, seeded users) and serves.
 
 - `src/http/` - a small HTTP/1.1 server on `std::net`: one thread per connection, keep-alive,
-  `Content-Length` and chunked request bodies, responses from memory
+  `Content-Length` and chunked request bodies, responses from memory, TLS with rustls
 - `src/app.rs` - routing: OIDC, SAML, the API of the user interface, and the user interface as the
   fallback (history routing: any path that is not a file serves `index.html`)
 - `src/endpoints/` - one endpoint per file, each with a `handle` function
@@ -59,7 +59,10 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
   the grants of responses being edited, codes, refresh tokens, playground responses
 - `src/delivery.rs` - how a finished sign-in goes back: a redirect or a form post
 - `src/users.rs` - a user, its claims and SAML attributes, and seed files
-- `src/keys.rs`, `src/der.rs` - the RSA key and the self-signed certificate
+- `src/keys.rs`, `src/der.rs`, `src/certificate.rs` - the RSA key, PEM files, and the X.509
+  certificates mock-sso makes
+- `src/ssl.rs` - `--ssl`: the certificate authority and the server certificate in `~/.mock-sso`,
+  and the rustls configuration
 - `src/base64.rs`, `src/json.rs`, `src/time.rs`, `src/random.rs` - small helpers
 - `src/skill.rs` and `src/templates/SKILL.md` - `mock-sso skill`
 - `src/settings.rs` - the `~/.mock-sso` folder
@@ -79,8 +82,8 @@ and tests use the same API.
 ### Server (`src/`)
 
 - **Dependencies**: Keep them minimal: `rsa` (signatures and keys), `sha1` (the SHA-1 certificate
-  fingerprint), `flate2` (the SAML Redirect binding), `getrandom` (ids and tokens) and `ureq`
-  (self-update). HTTP, JSON, base64, DER, XML and the rest are in the crate
+  fingerprint, key identifiers), `flate2` (the SAML Redirect binding), `getrandom` (ids and
+  tokens), `ureq` (self-update) and `rustls` with `ring` (`--ssl`; `ureq` already uses both). HTTP, JSON, base64, DER, XML and the rest are in the crate
 - **Errors**: A request that cannot go back to the app redirects to `/error?message=`; an OIDC
   error that can go back is sent to the redirect URI; API errors answer `{ ok: false, message }`
 - **Naming**: Rust conventions. JSON fields of the user interface API stay camelCase; OIDC fields
@@ -112,8 +115,10 @@ and tests use the same API.
 - mock-sso is for testing. It has no passwords and accepts any client: never present it as a real
   identity provider
 - It listens on `127.0.0.1` only. A tunnel is the one way to expose it, and it prints a warning
+- The `--ssl` certificate authority is trusted by the machines a person tests on: its key never
+  leaves `~/.mock-sso`, and `/ssl/ca.pem` serves only the certificate
 - Everything mock-sso keeps is in `~/.mock-sso` (no XDG folders): the binary in `bin/`, the
-  signing key with mode `0600`, the update check
+  signing key and the keys of `--ssl` with mode `0600`, the update check
 - Codes work once and expire; PKCE is verified when the request has a challenge
 
 ## Decisions

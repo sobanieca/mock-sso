@@ -2,7 +2,8 @@
 //!
 //! The users live in the browser (`localStorage`). The login page sends the
 //! picked user with the sign-in, so the server keeps no user list. Users seeded
-//! with `--users` or `--user` are handed to the page, which adds them once.
+//! with `--users` or `--user`, and the default users, are handed to the page,
+//! which adds them once.
 //! An attribute of the same name as a standard claim replaces it.
 
 use crate::json::{self, Object, Value};
@@ -123,6 +124,22 @@ fn split_name(name: &str) -> (String, String) {
         Some((given, family)) => (given.trim().to_string(), family.trim().to_string()),
         None => (name.trim().to_string(), String::new()),
     }
+}
+
+/// The users every instance seeds, before the ones of `--users` and `--user`.
+pub fn default_users() -> Vec<User> {
+    [
+        ("jane.doe@acme.com", "Jane Doe"),
+        ("john.doe@acme.com", "John Doe"),
+    ]
+    .into_iter()
+    .map(|(email, name)| User {
+        sub: email.to_string(),
+        email: email.to_string(),
+        name: name.to_string(),
+        attributes: Object::new(),
+    })
+    .collect()
 }
 
 /// Reads a seed file: a JSON array of users, or `{ "users": [...] }`.

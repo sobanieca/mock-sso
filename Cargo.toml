@@ -1,6 +1,6 @@
 [package]
 name = "mock-sso"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "A local SAML 2.0 and OpenID Connect identity provider for testing single sign-on"
 license = "MIT"
@@ -11,6 +11,7 @@ publish = false
 flate2 = "1.1"
 getrandom = { version = "0.4", features = ["sys_rng"] }
 rsa = { version = "0.10", features = ["pkcs1v15"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 sha1 = "0.11"
 ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 

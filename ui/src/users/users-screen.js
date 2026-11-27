@@ -1,5 +1,5 @@
 import { component } from 'imp'
-import { luPencil, luTrash2, luUserPlus, luUsers } from 'imp/icons'
+import { luDownload, luPencil, luTrash2, luUserPlus, luUsers } from 'imp/icons'
 import { computed, initState, useState } from 'imp/state'
 import { button, copyButton, heading, icon, text } from 'imp/std'
 import { list } from 'imp/std/data'
@@ -13,6 +13,8 @@ import {
   sortUsers,
   toSeedFile,
 } from '../lib/users.js'
+import { canCopy } from '../lib/clipboard.js'
+import { downloadText } from '../lib/download.js'
 import { userDialog } from './user-dialog.js'
 
 const describe = (user) => {
@@ -55,13 +57,25 @@ export const usersScreen = component('mock-sso-users-screen', {
           heading({ level: 1 }, 'Users'),
           flex(
             { gap: 2 },
-            copyButton(
+            canCopy()
+              && copyButton(
+                {
+                  value: computed([users], toSeedFile),
+                  variant: 'ghost',
+                  label: 'Copy the users as a --users file',
+                },
+                'Copy as JSON',
+              ),
+            button(
               {
-                value: computed([users], toSeedFile),
                 variant: 'ghost',
-                label: 'Copy the users as a --users file',
+                label: 'Download the users as a --users file',
+                events: {
+                  click: () => downloadText('mock-sso-users.json', toSeedFile(users.get())),
+                },
               },
-              'Copy as JSON',
+              icon(luDownload, { size: 'sm' }),
+              'Download',
             ),
             button(
               { variant: 'primary', events: { click: () => edit(emptyUser()) } },

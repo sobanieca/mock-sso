@@ -1,6 +1,8 @@
 // The AuthnRequest of the playground service provider, for the HTTP-Redirect
 // binding: deflated, then base64.
 
+import { randomHex } from '../lib/random.js'
+
 export const PLAYGROUND_SP = 'mock-sso-playground'
 
 const deflate = async (text) => {
@@ -9,7 +11,7 @@ const deflate = async (text) => {
 }
 
 export const authnRequestUrl = async (origin, relayState) => {
-  const id = `_${crypto.randomUUID().replaceAll('-', '')}`
+  const id = `_${randomHex()}`
   const xml =
     `<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${id}" Version="2.0" IssueInstant="${new Date().toISOString()}" Destination="${origin}/saml/sso" AssertionConsumerServiceURL="${origin}/playground/saml" ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST">`
     + `<saml:Issuer>${PLAYGROUND_SP}</saml:Issuer>`

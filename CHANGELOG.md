@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.1
+
+- `--tunnel` takes an address without a scheme, such as `1.2.3.4:30185` of a tunnelr tunnel, and
+  reaches it over `http://` (`https://` with `--ssl`).
+- `--ssl` serves HTTPS. mock-sso makes its own certificate authority on the first run and keeps
+  it in `~/.mock-sso/ssl-ca.pem`, with a server certificate for localhost and the tunnel host; a
+  new tunnel host gets a new server certificate from the same authority, so it is trusted once.
+  The setup page has an SSL tab with the commands that trust it, `/ssl/ca.pem` serves it, and a
+  plain `http://` request is redirected to `https://`.
+  On start, `--ssl` prints where to download the authority (`<base url>/ssl/ca.pem`) and how
+  to trust it in the app, for example with `NODE_EXTRA_CA_CERTS`.
+- Seeded users show up on a plain `http://` tunnel address: the user interface no longer uses
+  `crypto.randomUUID`, which browsers offer only on https and localhost. The playground falls back
+  to the `plain` PKCE method there.
+- Two default users are always seeded: Jane Doe (`jane.doe@acme.com`) and John Doe
+  (`john.doe@acme.com`), with the standard claims.
+
 ## 0.1.0
 
 - First release: a SAML 2.0 and OpenID Connect identity provider for development, in one binary.

@@ -1,4 +1,4 @@
-# settingRow - a value to paste into an app: a read-only field that fills the row, and its copy button
+# settingRow - a value to paste into an app: a read-only field that fills the row, and its copy button (left out on a plain http origin, where the browser has no clipboard)
 
 ```js
 settingRow({ label: 'Issuer', value: info.oidc.issuer, help: 'Most libraries need only this.' })

@@ -9,13 +9,15 @@ An identity provider needs RSA signatures, which are not worth writing by hand.
 ## Decision
 
 **mock-sso is one Rust binary with the user interface embedded. The crates are `rsa`, `sha1`,
-`flate2`, `getrandom` and `ureq`.**
+`flate2`, `getrandom`, `ureq` and `rustls`.**
 
 - `rsa` (pure Rust, RustCrypto) signs JWTs and SAML, makes the key and parses it. It builds for
   static musl targets with no C toolchain.
 - `sha1` only gives the SHA-1 fingerprint of the certificate, which older service providers ask for.
 - `flate2` inflates the `SAMLRequest` of the HTTP-Redirect binding.
 - `getrandom` gives codes, tokens and ids. `ureq` downloads releases for `mock-sso update`.
+- `rustls` with `ring` serves `--ssl` (see `ssl-with-an-own-certificate-authority.md`). `ureq`
+  already brought both in, so the build did not grow a C dependency.
 - HTTP, JSON, base64, DER, XML escaping and the `AuthnRequest` reader are small modules with tests.
 - The crypto crates run optimized in the dev profile, so tests do not wait on a debug build of RSA.
 

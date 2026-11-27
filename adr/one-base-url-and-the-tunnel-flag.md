@@ -8,8 +8,9 @@ and apps compare it.
 
 ## Decision
 
-**Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`, or the URL
-passed with `--tunnel`.**
+**Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`
+(`https://` with `--ssl`), or the address passed with `--tunnel`. An address without a scheme,
+such as `1.2.3.4:30185` of a TCP tunnel (tunnelr), is `http://`, or `https://` with `--ssl`.**
 
 - The base URL is not guessed from `Host` or `X-Forwarded-*` headers: a request through the tunnel
   and one from localhost would get different issuers.

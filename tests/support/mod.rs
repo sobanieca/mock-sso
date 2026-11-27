@@ -107,7 +107,8 @@ impl Server {
         server
     }
 
-    /// Answers once the key is loaded: the port is bound before that.
+    /// Answers once the key is loaded: the port is bound before that. With
+    /// `--ssl` the plain request is redirected to `https://`.
     fn is_ready(&self) -> bool {
         let Ok(mut stream) = TcpStream::connect(("127.0.0.1", self.port)) else {
             return false;
@@ -116,7 +117,7 @@ impl Server {
         let mut raw = Vec::new();
         stream.write_all(request.as_bytes()).is_ok()
             && stream.read_to_end(&mut raw).is_ok()
-            && raw.starts_with(b"HTTP/1.1 200")
+            && (raw.starts_with(b"HTTP/1.1 200") || raw.starts_with(b"HTTP/1.1 302"))
     }
 
     pub fn start(args: &[&str]) -> Server {
