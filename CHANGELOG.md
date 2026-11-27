@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- The user interface is built with imp 0.1.6.
+
 ## 0.1.1
 
 - `--tunnel` takes an address without a scheme, such as `1.2.3.4:30185` of a tunnelr tunnel, and
