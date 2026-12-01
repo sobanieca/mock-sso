@@ -1,7 +1,8 @@
-//! What every endpoint reads: the public address, the signing key and the
-//! seeded users. Set once at startup.
+//! What every endpoint reads: the public address, the signing key, the
+//! seeded users and the saved users. Set once at startup.
 
 use crate::keys::Keys;
+use crate::saved_users::SavedUsers;
 use crate::users::User;
 use std::sync::OnceLock;
 
@@ -16,6 +17,9 @@ pub struct Context {
     pub ssl_ca: Option<String>,
     pub keys: Keys,
     pub seed_users: Vec<User>,
+    /// The users of the login page, kept in a file when no `--users` file is
+    /// given. `None`: they live in the browser.
+    pub saved_users: Option<SavedUsers>,
 }
 
 static CONTEXT: OnceLock<Context> = OnceLock::new();

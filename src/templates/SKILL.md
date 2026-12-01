@@ -73,8 +73,10 @@ A user is `{ "email", "name", "sub", "attributes": { ... } }`. `sub` defaults to
 The attributes become OIDC claims and SAML attributes; an array value gives several SAML values.
 Every user also has `email`, `email_verified`, `name`, `given_name`, `family_name` and
 `preferred_username`. `jane.doe@acme.com` (Jane Doe) and `john.doe@acme.com` (John Doe) are always
-seeded. The users live in the browser (localStorage, one list per address). A seeded
-user is added to that list on the first visit.
+seeded. mock-sso keeps the users in `~/.mock-sso/users/<port>.json` (`GET`/`PUT /api/users`,
+`{ users, seededEmails }`), one list per port. Started with `--users <file>`, it keeps no file: the
+users live in the browser (localStorage, one list per address). A seeded user is added to the list
+once.
 
 ## Sign in without a browser
 

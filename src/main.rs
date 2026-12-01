@@ -14,6 +14,7 @@ mod keys;
 mod oidc;
 mod random;
 mod saml;
+mod saved_users;
 mod settings;
 mod skill;
 mod ssl;
@@ -92,6 +93,11 @@ fn serve(args: &[String]) {
         ssl_ca: ssl.as_ref().map(|ssl| ssl.ca_pem.clone()),
         keys,
         seed_users,
+        saved_users: options
+            .users_files
+            .is_empty()
+            .then(|| saved_users::SavedUsers::for_port(options.port))
+            .flatten(),
     });
 
     println!();
@@ -105,6 +111,10 @@ fn serve(args: &[String]) {
     let seeded = context::get().seed_users.len();
     if seeded > 0 {
         println!("  Seeded users    {seeded}");
+    }
+    match &context::get().saved_users {
+        Some(saved) => println!("  Users file      {}", saved.path().display()),
+        None => println!("  Users file      none: the users live in the browser (--users)"),
     }
     if let Some(ssl) = &ssl {
         let ca_url = format!("{base_url}/ssl/ca.pem");

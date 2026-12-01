@@ -275,10 +275,54 @@ fn serves_seeded_users() {
         "{info}"
     );
 
+    assert!(info.contains(r#""savedUsers":null"#), "{info}");
+    assert_eq!(server.get("/api/users").status, 404);
+
     std::fs::write(&file, r#"[{"name":"No Email"}]"#).unwrap();
     let output = run(&dir, &["--users", file.to_str().unwrap()]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("user 1: A user needs an email"));
+}
+
+#[test]
+fn keeps_the_users_in_a_file_of_the_port() {
+    let server = Server::start(&["-u", "alan.turing@example.com"]);
+    let file = server
+        .home
+        .join(format!(".mock-sso/users/{}.json", server.port));
+    let info = server.get("/api/info").json();
+    let Some(json::Value::Object(saved)) = info.get("savedUsers") else {
+        panic!("no savedUsers: {info:?}");
+    };
+    assert_eq!(saved.get_str("file"), file.to_str());
+    assert_eq!(saved.get("users"), Some(&json::Value::Array(Vec::new())));
+
+    let list = r#"{"users":[{"id":"a1","email":"ada@example.com","name":"Ada","sub":"","attributes":[{"name":"groups","value":"[\"admins\"]"}],"lastUsedAt":1700000000000}],"seededEmails":["alan.turing@example.com"]}"#;
+    let put = server.request(
+        "PUT",
+        "/api/users",
+        &[("Content-Type", "application/json")],
+        list.as_bytes(),
+    );
+    assert_eq!(put.status, 200, "{}", put.text());
+    assert_eq!(server.get("/api/users").text(), list);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), list);
+    assert!(
+        server
+            .get("/api/info")
+            .text()
+            .contains(list.trim_end_matches('}'))
+    );
+
+    let invalid = server.request(
+        "PUT",
+        "/api/users",
+        &[("Content-Type", "application/json")],
+        br#"{"users":[{"name":"No Email"}]}"#,
+    );
+    assert_eq!(invalid.status, 400);
+    assert!(invalid.text().contains("user 1 needs an email"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), list);
 }
 
 #[test]

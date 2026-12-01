@@ -17,6 +17,11 @@ import { canCopy } from '../lib/clipboard.js'
 import { downloadText } from '../lib/download.js'
 import { userDialog } from './user-dialog.js'
 
+const whereUsersLive = (info) =>
+  info?.savedUsers
+    ? `mock-sso keeps the users in ${info.savedUsers.file}: every browser, private window and tunnel of port ${info.port} sees this list, also after a restart.`
+    : `The users live in this browser, for ${location.origin}, because mock-sso was started with --users. Every port and every tunnel has its own list.`
+
 const describe = (user) => {
   const count = user.attributes.filter((attribute) => attribute.name.trim()).length
   const attributes = count === 1 ? '1 attribute' : `${count} attributes`
@@ -27,6 +32,7 @@ export const usersScreen = component('mock-sso-users-screen', {
   styles: ':host { display: block; max-inline-size: 60rem; }',
   setup: (self) => {
     const users = useState(self, 'mocksso.users')
+    const info = useState(self, 'mocksso.info')
     const open = initState(self, 'mocksso.users.dialogOpen', false)
     const editing = initState(self, 'mocksso.users.editing', null)
     const edit = (user) => {
@@ -84,10 +90,7 @@ export const usersScreen = component('mock-sso-users-screen', {
             ),
           ),
         ),
-        text(
-          { tone: 'secondary' },
-          `The users live in this browser, for ${location.origin}. Every port and every tunnel has its own list. Start mock-sso with --users <file> to share a list.`,
-        ),
+        text({ tone: 'secondary' }, whereUsersLive(info.get())),
       ),
       list({
         label: 'Users',

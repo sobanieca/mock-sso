@@ -152,9 +152,12 @@ reaches the tunnel can sign in as any user, so keep it open only while you test.
 
 ### Users
 
-The login page lists the users kept in the browser (localStorage). Every address is its own list:
-each port and each tunnel. The last used user comes first. Every list starts with two default users,
-Jane Doe (`jane.doe@acme.com`) and John Doe (`john.doe@acme.com`), with the standard claims only.
+The login page lists the users mock-sso keeps in `~/.mock-sso/users/<port>.json`: every browser,
+private window and tunnel address of a port sees the same list, also after a restart. Started with
+`--users <file>`, mock-sso keeps no file and the users live in the browser (localStorage), one list
+per address: each port and each tunnel. The last used user comes first. Every list starts with two
+default users, Jane Doe (`jane.doe@acme.com`) and John Doe (`john.doe@acme.com`), with the standard
+claims only.
 
 | Key          | On the login page            |
 | ------------ | ---------------------------- |

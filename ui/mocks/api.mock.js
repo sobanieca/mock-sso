@@ -43,6 +43,7 @@ const info = {
       attributes: { groups: ['admins'] },
     },
   ],
+  savedUsers: null,
 }
 
 export const mocks = [

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+- Without a `--users` file, mock-sso keeps the users of the login page in
+  `~/.mock-sso/users/<port>.json` instead of the browser, so every browser, private window and
+  tunnel address of a port sees the same list, also after a restart. With `--users` the users live
+  in the browser (localStorage) as before.
+
 ## 0.1.2
 
 - The user interface is built with imp 0.1.6.

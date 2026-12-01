@@ -20,6 +20,7 @@ pub mod ssl_ca;
 pub mod token;
 pub mod ui_app;
 pub mod userinfo;
+pub mod users;
 
 use crate::http::Response;
 use crate::http::url::encode_component;

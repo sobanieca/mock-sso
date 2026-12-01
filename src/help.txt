@@ -17,7 +17,8 @@ Options:
                             --ssl)
       --ssl                 Serve HTTPS with a certificate of mock-sso's own
                             certificate authority (see SSL below)
-      --users <file>        Seed users from a JSON file (can repeat)
+      --users <file>        Seed users from a JSON file (can repeat). The
+                            users then live in the browser, not in a file
   -u, --user <email>        Seed one user by email (can repeat)
   -h, --help                Show this help
   -v, --version             Show the version
@@ -25,11 +26,13 @@ Options:
 Open http://localhost:<port> for the settings to paste into your app: the
 OIDC issuer and endpoints, the SAML metadata, SSO URL and certificate.
 
-Any client ID, client secret and redirect URI is accepted. The users live in
-the browser (localStorage) of the address you open, so every port and every
-tunnel has its own list. Seeded users are added to it on the first visit,
-with two default users: Jane Doe and John Doe (jane.doe@acme.com and
-john.doe@acme.com).
+Any client ID, client secret and redirect URI is accepted. mock-sso keeps the
+users you add in ~/.mock-sso/users/<port>.json, so every browser, private
+window and tunnel address of a port sees the same list, also after a restart.
+Started with --users, it keeps no file: the users live in the browser
+(localStorage) of the address you open, one list per port and per tunnel.
+Seeded users are added to the list once, with two default users: Jane Doe and
+John Doe (jane.doe@acme.com and john.doe@acme.com).
 
 A users file is a JSON array:
 

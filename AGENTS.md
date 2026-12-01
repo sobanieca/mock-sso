@@ -59,6 +59,8 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
   the grants of responses being edited, codes, refresh tokens, playground responses
 - `src/delivery.rs` - how a finished sign-in goes back: a redirect or a form post
 - `src/users.rs` - a user, its claims and SAML attributes, and seed files
+- `src/saved_users.rs` - the users of the login page in `~/.mock-sso/users/<port>.json`, served by
+  `GET`/`PUT /api/users`, when no `--users` file is given
 - `src/keys.rs`, `src/der.rs`, `src/certificate.rs` - the RSA key, PEM files, and the X.509
   certificates mock-sso makes
 - `src/ssl.rs` - `--ssl`: the certificate authority and the server certificate in `~/.mock-sso`,
@@ -99,7 +101,9 @@ and tests use the same API.
   only for what the library does not cover (the keyboard user picker)
 - **Files**: Keep each component in a separate file, with a `*.skill.md` sidecar next to it
 - **Style**: Follow `imp fmt` (single quotes, no semicolons)
-- **Users**: live in localStorage (`imp.state.mocksso.users`), never on the server
+- **Users**: the server keeps them in `~/.mock-sso/users/<port>.json` (`savedUsers` of `/api/info`,
+  saved with `PUT /api/users`); with a `--users` file they live in localStorage
+  (`imp.state.mocksso.users`). See `adr/users-in-a-file-of-the-port.md`
 
 ## Testing
 
@@ -118,7 +122,8 @@ and tests use the same API.
 - The `--ssl` certificate authority is trusted by the machines a person tests on: its key never
   leaves `~/.mock-sso`, and `/ssl/ca.pem` serves only the certificate
 - Everything mock-sso keeps is in `~/.mock-sso` (no XDG folders): the binary in `bin/`, the
-  signing key and the keys of `--ssl` with mode `0600`, the update check
+  signing key and the keys of `--ssl` with mode `0600`, the update check, the users of each port in
+  `users/`
 - Codes work once and expire; PKCE is verified when the request has a challenge
 
 ## Decisions

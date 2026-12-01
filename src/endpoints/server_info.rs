@@ -1,4 +1,5 @@
-//! `GET /api/info`: everything the setup page shows, and the seeded users.
+//! `GET /api/info`: everything the setup page shows, the seeded users, and
+//! the saved users (`null` when they live in the browser).
 
 use crate::http::{Request, Response};
 use crate::json::Value;
@@ -58,6 +59,10 @@ pub fn handle(_request: &Request) -> Response {
             "oidc" => Value::Object(oidc),
             "saml" => Value::Object(saml),
             "seedUsers" => Value::Array(seed_users),
+            "savedUsers" => context
+                .saved_users
+                .as_ref()
+                .map_or(Value::Null, super::users::info),
         },
     )
     .header("Cache-Control", "no-store")

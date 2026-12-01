@@ -25,6 +25,13 @@ pub fn handle(request: &Request) -> Response {
             _ => method_not_allowed(),
         };
     }
+    if path == "/api/users" {
+        return match method {
+            "GET" | "HEAD" => endpoints::users::get(request),
+            "PUT" => endpoints::users::put(request),
+            _ => method_not_allowed(),
+        };
+    }
     if let Some(id) = path.strip_prefix("/api/playground/saml/") {
         return if get {
             endpoints::playground_response::handle(id)
