@@ -87,8 +87,18 @@ impl Drop for Server {
 impl Server {
     fn spawn(home: &Path, args: &[&str]) -> Server {
         let port = free_port();
+        let port_args = ["--port".to_string(), port.to_string()];
+        let args: Vec<&str> = port_args
+            .iter()
+            .map(String::as_str)
+            .chain(args.iter().copied())
+            .collect();
+        Server::launch(home, port, &args)
+    }
+
+    /// Starts mock-sso with exactly these arguments and waits for `port`.
+    pub fn launch(home: &Path, port: u16, args: &[&str]) -> Server {
         let child = command(home)
-            .args(["--port", &port.to_string()])
             .args(args)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -107,8 +117,7 @@ impl Server {
         server
     }
 
-    /// Answers once the key is loaded: the port is bound before that. With
-    /// `--ssl` the plain request is redirected to `https://`.
+    /// Answers once the key is loaded: the port is bound before that.
     fn is_ready(&self) -> bool {
         let Ok(mut stream) = TcpStream::connect(("127.0.0.1", self.port)) else {
             return false;
@@ -117,11 +126,21 @@ impl Server {
         let mut raw = Vec::new();
         stream.write_all(request.as_bytes()).is_ok()
             && stream.read_to_end(&mut raw).is_ok()
-            && (raw.starts_with(b"HTTP/1.1 200") || raw.starts_with(b"HTTP/1.1 302"))
+            && raw.starts_with(b"HTTP/1.1 200")
     }
 
     pub fn start(args: &[&str]) -> Server {
         Server::spawn(shared_home(), args)
+    }
+
+    /// A start in a home of its own, with the signing key of the shared one.
+    pub fn start_in(home: &Path, args: &[&str]) -> Server {
+        let keys = shared_home().join(".mock-sso");
+        std::fs::create_dir_all(home.join(".mock-sso")).expect("mock-sso folder");
+        for file in ["signing-key.pem", "certificate.pem"] {
+            std::fs::copy(keys.join(file), home.join(".mock-sso").join(file)).expect("copy key");
+        }
+        Server::spawn(home, args)
     }
 
     pub fn base_url(&self) -> String {

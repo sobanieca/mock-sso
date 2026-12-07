@@ -35,7 +35,6 @@ fn self_signed_certificate(private_key: &PrivateKey) -> Result<Vec<u8>, String> 
         subject: "mock-sso",
         subject_key: private_key,
         days: CERTIFICATE_YEARS * 365,
-        extensions: Vec::new(),
     }
     .sign(private_key)
 }

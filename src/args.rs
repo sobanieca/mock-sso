@@ -6,7 +6,6 @@ pub const DEFAULT_PORT: u16 = 9090;
 pub struct Options {
     pub port: u16,
     pub tunnel: Option<String>,
-    pub ssl: bool,
     pub users_files: Vec<String>,
     pub users: Vec<String>,
 }
@@ -35,20 +34,14 @@ fn take_value(
 }
 
 /// The public address of the tunnel. An address without a scheme, such as
-/// `95.216.245.98:30185`, is reached over `http://`, or `https://` with
-/// `--ssl`.
-pub fn normalize_tunnel_url(url: &str, ssl: bool) -> Result<String, String> {
+/// `95.216.245.98:30185` of a TCP tunnel, is reached over `http://`; a tunnel
+/// that serves HTTPS is passed with `https://`.
+pub fn normalize_tunnel_url(url: &str) -> Result<String, String> {
     let url = url.trim().trim_end_matches('/');
     let url = match url.contains("://") {
         true => url.to_string(),
-        false if ssl => format!("https://{url}"),
         false => format!("http://{url}"),
     };
-    if ssl && url.starts_with("http://") {
-        return Err(format!(
-            "--ssl serves HTTPS, so the tunnel address is https://, not '{url}'"
-        ));
-    }
     let rest = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))
@@ -67,7 +60,6 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
         port: DEFAULT_PORT,
         tunnel: None,
-        ssl: false,
         users_files: Vec::new(),
         users: Vec::new(),
     };
@@ -83,8 +75,6 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
                 .ok_or_else(|| format!("Invalid port '{value}'"))?;
         } else if let Some(value) = take_value(args, &mut index, "--tunnel", Some("-t")) {
             tunnel = Some(value?);
-        } else if args[index] == "--ssl" {
-            options.ssl = true;
         } else if let Some(value) = take_value(args, &mut index, "--users", None) {
             options.users_files.push(value?);
         } else if let Some(value) = take_value(args, &mut index, "--user", Some("-u")) {
@@ -98,7 +88,8 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         index += 1;
     }
     options.tunnel = tunnel
-        .map(|url| normalize_tunnel_url(&url, options.ssl))
+        .filter(|url| !url.trim().is_empty())
+        .map(|url| normalize_tunnel_url(&url))
         .transpose()?;
     Ok(options)
 }
@@ -138,13 +129,9 @@ mod tests {
                 .as_deref(),
             Some("http://95.216.245.98:30185")
         );
-        let options = parse(&args(&["--tunnel", "95.216.245.98:30185", "--ssl"])).unwrap();
-        assert!(options.ssl);
-        assert_eq!(
-            options.tunnel.as_deref(),
-            Some("https://95.216.245.98:30185")
-        );
-        assert!(parse(&args(&["--ssl", "--tunnel", "http://1.2.3.4:80"])).is_err());
+        assert_eq!(parse(&args(&["--tunnel", ""])).unwrap().tunnel, None);
+        assert_eq!(parse(&args(&["--tunnel="])).unwrap().tunnel, None);
+        assert!(parse(&args(&["--ssl"])).is_err());
         assert!(parse(&args(&["--tunnel", "ftp://abc.example.com"])).is_err());
         assert!(parse(&args(&["--tunnel", "abc.example.com?x=1"])).is_err());
         assert!(parse(&args(&["--nope"])).is_err());

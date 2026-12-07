@@ -12,20 +12,21 @@ user who signs in. There are no passwords.
 ## Start it
 
 ```bash
-mock-sso                                   # http://localhost:9090
+mock-sso                                   # the options of the last start (none at first)
+mock-sso --tunnel ""                       # http://localhost:9090, without the last options
 mock-sso -p 9191                           # another port
 mock-sso --users users.json -u ada@example.com   # seed users
 mock-sso -p 9090 --tunnel 1.2.3.4:30185   # behind a tunnelr tunnel (http)
-mock-sso -p 9090 --ssl --tunnel 1.2.3.4:30185   # the same over https
+mock-sso -p 9090 --tunnel https://sso.example.com   # behind a tunnel that serves https
 ```
 
-`mock-sso` runs until it is stopped. Start it in the background, and wait until
+Without options, `mock-sso` starts with the options of its last start
+(`~/.mock-sso/last-command.json`), which may be a tunnel: pass options to replace them. `mock-sso`
+runs until it is stopped. Start it in the background, and wait until
 `http://localhost:<port>/api/info` answers. `--tunnel <url>` makes every URL the public one: start the
 tunnel to the same port, then start mock-sso with its URL (an address without a scheme, such as
-`1.2.3.4:30185`, is `http://`, or `https://` with `--ssl`). `--ssl` serves HTTPS with a certificate
-of mock-sso's own certificate authority, `~/.mock-sso/ssl-ca.pem` (also served at
-`<base>/ssl/ca.pem`): the machine of the app must trust it, for example with
-`NODE_EXTRA_CA_CERTS=~/.mock-sso/ssl-ca.pem` or `curl --cacert ~/.mock-sso/ssl-ca.pem`. The setup page,
+`1.2.3.4:30185`, is `http://`). mock-sso serves plain HTTP: for HTTPS, use a tunnel that serves
+HTTPS and pass its `https://` address. The setup page,
 `http://localhost:<port>/`, lists every value with a copy button.
 
 ## Configure an app

@@ -8,9 +8,10 @@ and apps compare it.
 
 ## Decision
 
-**Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`
-(`https://` with `--ssl`), or the address passed with `--tunnel`. An address without a scheme,
-such as `1.2.3.4:30185` of a TCP tunnel (tunnelr), is `http://`, or `https://` with `--ssl`.**
+**Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`, or the
+address passed with `--tunnel`. An address without a scheme, such as `1.2.3.4:30185` of a TCP
+tunnel (tunnelr), is `http://`. mock-sso serves plain HTTP only: HTTPS comes from a tunnel that
+serves it, passed with its `https://` address.**
 
 - The base URL is not guessed from `Host` or `X-Forwarded-*` headers: a request through the tunnel
   and one from localhost would get different issuers.
@@ -18,8 +19,12 @@ such as `1.2.3.4:30185` of a TCP tunnel (tunnelr), is `http://`, or `https://` w
   on the address it used.
 - mock-sso listens on `127.0.0.1` only; the tunnel client connects there. With `--tunnel` it
   warns that anyone who reaches the tunnel can sign in.
-- The port defaults to 9090 and is not remembered between runs, because several instances run on
-  different ports.
+- mock-sso does not terminate TLS. It once did (`--ssl`, with its own certificate authority), and
+  every machine that called it had to trust that authority: the browser, the server of the app,
+  and the runtimes that keep their own lists. A tunnel that serves HTTPS with a publicly trusted
+  certificate needs nothing trusted, and keeps TLS out of the binary.
+- The port defaults to 9090. A start without options reuses the options of the last start, tunnel
+  included (see `last-command-in-the-mock-sso-folder.md`); `--tunnel ""` starts without a tunnel.
 
 ## Consequences
 

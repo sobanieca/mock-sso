@@ -49,13 +49,6 @@ pub fn handle(_request: &Request) -> Response {
             "baseUrl" => &context.base_url,
             "port" => u32::from(context.port),
             "tunnel" => context.tunnel,
-            "ssl" => match &context.ssl_ca {
-                Some(pem) => Value::Object(object! {
-                    "certificate" => context.url("/ssl/ca.pem"),
-                    "pem" => pem,
-                }),
-                None => Value::Null,
-            },
             "oidc" => Value::Object(oidc),
             "saml" => Value::Object(saml),
             "seedUsers" => Value::Array(seed_users),

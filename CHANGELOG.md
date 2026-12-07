@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4
+
+- `mock-sso` without options starts with the options of the last start, such as `--tunnel`, and
+  prints them. They are kept in `~/.mock-sso/last-command.json` (the tunnel address in full,
+  `--users` files as absolute paths). Options replace them all; `--tunnel ""` starts without a
+  tunnel, so `mock-sso --tunnel ""` is a plain local start.
+- `--ssl` is removed: mock-sso serves plain HTTP. For HTTPS, use a tunnel that serves HTTPS with a
+  trusted certificate and pass its address: `--tunnel https://sso.example.com`. The certificate
+  authority files of `--ssl` (`~/.mock-sso/ssl-*.pem`) are no longer used and can be deleted.
+
 ## 0.1.3
 
 - Without a `--users` file, mock-sso keeps the users of the login page in

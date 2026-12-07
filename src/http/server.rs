@@ -1,10 +1,8 @@
 use super::request::Request;
 use super::response::{Body, Response, reason_phrase};
-use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::panic::AssertUnwindSafe;
-use std::sync::Arc;
 use std::time::Duration;
 
 const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
@@ -15,43 +13,14 @@ const MAX_BODY_LENGTH: u64 = 16 * 1024 * 1024;
 
 pub type Handler = fn(&Request) -> Response;
 
-const TLS_HANDSHAKE: u8 = 0x16;
-
-/// Serves every connection on its own thread, over TLS when `tls` is set. A
-/// plain HTTP request to a TLS port is redirected to `https://`.
-pub fn serve(listener: TcpListener, handler: Handler, tls: Option<Arc<ServerConfig>>) {
+/// Serves every connection on its own thread.
+pub fn serve(listener: TcpListener, handler: Handler) {
     for stream in listener.incoming().flatten() {
-        let tls = tls.clone();
         std::thread::spawn(move || {
             let _ = stream.set_read_timeout(Some(IDLE_TIMEOUT));
             let _ = stream.set_nodelay(true);
-            match tls {
-                None => drop(handle_connection(stream, handler)),
-                Some(_) if !starts_with_tls_handshake(&stream) => {
-                    drop(handle_connection(stream, redirect_to_https))
-                }
-                Some(config) => {
-                    let Ok(connection) = ServerConnection::new(config) else {
-                        return;
-                    };
-                    let mut tls = handle_connection(StreamOwned::new(connection, stream), handler);
-                    tls.conn.send_close_notify();
-                    let _ = tls.flush();
-                }
-            }
+            handle_connection(stream, handler);
         });
-    }
-}
-
-fn starts_with_tls_handshake(stream: &TcpStream) -> bool {
-    let mut first = [0u8; 1];
-    matches!(stream.peek(&mut first), Ok(1)) && first[0] == TLS_HANDSHAKE
-}
-
-fn redirect_to_https(request: &Request) -> Response {
-    match request.header("host") {
-        Some(host) => Response::redirect(&format!("https://{host}{}", request.target)),
-        None => Response::text(400, "This port serves HTTPS"),
     }
 }
 
@@ -66,10 +35,8 @@ impl From<io::Error> for ReadError {
     }
 }
 
-fn handle_connection<S: Read + Write>(stream: S, handler: Handler) -> S {
-    let mut reader = BufReader::new(stream);
-    serve_requests(&mut reader, handler);
-    reader.into_inner()
+fn handle_connection(stream: TcpStream, handler: Handler) {
+    serve_requests(&mut BufReader::new(stream), handler);
 }
 
 fn serve_requests<S: Read + Write>(reader: &mut BufReader<S>, handler: Handler) {

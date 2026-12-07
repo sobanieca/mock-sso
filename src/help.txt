@@ -2,7 +2,8 @@ mock-sso - a local SAML 2.0 and OpenID Connect identity provider for testing
 single sign-on. Pick who signs in on a login page instead of typing passwords.
 
 Usage:
-  mock-sso [options]        Start the identity provider
+  mock-sso [options]        Start the identity provider. Without options it
+                            starts with the options of the last start
   mock-sso skill [--init]   Print the instructions for AI agents, or write
                             them as a skill (/mock-sso)
   mock-sso update           Update mock-sso to the latest version and rewrite
@@ -13,10 +14,9 @@ Options:
   -t, --tunnel <url>        The public address of a tunnel to this port, such
                             as 1.2.3.4:30185 of tunnelr. Every URL of the
                             issuer, the metadata and the endpoints uses it.
-                            An address without a scheme is http (https with
-                            --ssl)
-      --ssl                 Serve HTTPS with a certificate of mock-sso's own
-                            certificate authority (see SSL below)
+                            An address without a scheme is http. For HTTPS,
+                            use a tunnel that serves HTTPS and pass its
+                            https:// address. --tunnel "" starts without one
       --users <file>        Seed users from a JSON file (can repeat). The
                             users then live in the browser, not in a file
   -u, --user <email>        Seed one user by email (can repeat)
@@ -43,27 +43,13 @@ A users file is a JSON array:
 
 "sub" defaults to the email and "name" to the part of the email before @.
 
+The options of the last start are kept in ~/.mock-sso/last-command.json,
+with the tunnel address in full and the --users files as absolute paths, so
+a plain 'mock-sso' starts with them again from any folder. Options replace
+them all: 'mock-sso --tunnel ""' starts on port 9090 with no tunnel.
+
 The signing key and its certificate are made on the first run and kept in
 ~/.mock-sso (signing-key.pem, certificate.pem). Delete them to get a new key.
-
-SSL:
-  --ssl makes a certificate authority on its first run and keeps it in
-  ~/.mock-sso/ssl-ca.pem, with a server certificate for localhost and the
-  tunnel host. Trust the authority once, on every machine that calls
-  mock-sso: the browser, and the server of your app (it fetches the tokens,
-  the JWKS and the metadata). A new tunnel host gets a new server
-  certificate from the same authority, so there is nothing to trust again.
-  The setup page (SSL tab) and <base url>/ssl/ca.pem serve it.
-
-    Linux    sudo cp ~/.mock-sso/ssl-ca.pem \
-               /usr/local/share/ca-certificates/mock-sso.crt
-             sudo update-ca-certificates
-    macOS    sudo security add-trusted-cert -d -r trustRoot \
-               -k /Library/Keychains/System.keychain ~/.mock-sso/ssl-ca.pem
-    Node.js  NODE_EXTRA_CA_CERTS=~/.mock-sso/ssl-ca.pem node app.js
-
-  Chrome on Linux, Firefox, Java and Python requests keep their own lists:
-  the setup page shows how to add it there.
 
 Environment:
   MOCK_SSO_NO_UPDATE_CHECK=1   Disable the daily check for new versions

@@ -17,49 +17,6 @@ OIDC_CLIENT_SECRET=any-secret
 OIDC_SCOPES="openid profile email offline_access"
 `
 
-const trustCommands = (url) => `
-# Download the CA on the machine that calls mock-sso
-curl -fsSk ${url} -o mock-sso-ca.pem
-
-# Linux: curl, OpenSSL, Go, .NET (Python requests: REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt)
-sudo cp mock-sso-ca.pem /usr/local/share/ca-certificates/mock-sso.crt && sudo update-ca-certificates
-
-# Chrome on Linux (its own store)
-certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n mock-sso -i mock-sso-ca.pem
-
-# macOS: Safari, Chrome and native apps
-sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain mock-sso-ca.pem
-
-# Windows (as administrator)
-certutil -addstore -f Root mock-sso-ca.pem
-
-# Node.js and Java keep their own list
-NODE_EXTRA_CA_CERTS=mock-sso-ca.pem node app.js
-keytool -importcert -cacerts -alias mock-sso -file mock-sso-ca.pem -storepass changeit -noprompt
-`
-
-const sslPanel = (ssl) =>
-  stack(
-    { gap: 5 },
-    notice(
-      { title: 'Trust the certificate authority once' },
-      'mock-sso serves HTTPS with a certificate of its own certificate authority, kept in ~/.mock-sso/ssl-ca.pem. Trust it on every machine that calls mock-sso: the browser, and the server of your app, which fetches the tokens, the JWKS and the metadata. Firefox has its own store: Settings, Certificates, Import.',
-    ),
-    card(
-      { header: heading({ level: 2 }, 'Certificate authority') },
-      stack(
-        { gap: 4 },
-        settingRow({
-          label: 'Download URL',
-          value: ssl.certificate,
-          help: 'A new tunnel address gets a new server certificate from the same authority, so it is trusted already.',
-        }),
-        codeBlock({ language: 'bash', label: 'Trust it', code: trustCommands(ssl.certificate) }),
-        codeBlock({ language: 'text', label: 'mock-sso-ca.pem', code: ssl.pem }),
-      ),
-    ),
-  )
-
 const oidcPanel = (oidc) =>
   stack(
     { gap: 5 },
@@ -218,7 +175,6 @@ const header = (info) =>
       { gap: 2, verticalAlign: 'center', wrap: true },
       heading({ level: 1 }, 'Connect your app'),
       info.tunnel ? tag({ color: 'green' }, 'Tunnel') : tag({ color: 'indigo' }, 'Local'),
-      info.ssl ? tag({ color: 'green' }, 'SSL') : null,
       tag({ size: 'sm' }, `v${info.version}`),
     ),
     text(
@@ -233,7 +189,7 @@ const header = (info) =>
       ? null
       : text(
           { tone: 'secondary', size: 'sm' },
-          `To test an app on the internet, start a tunnel to port ${info.port} and run mock-sso -p ${info.port} --tunnel <public url>. Add --ssl to serve HTTPS.`,
+          `To test an app on the internet, start a tunnel to port ${info.port} and run mock-sso -p ${info.port} --tunnel <public url>. For HTTPS, use a tunnel that serves HTTPS and pass its https:// URL.`,
         ),
   )
 
@@ -252,7 +208,6 @@ export const setupScreen = component('mock-sso-setup-screen', {
                 items: [
                   { id: 'oidc', label: 'OpenID Connect', content: oidcPanel(info.oidc) },
                   { id: 'saml', label: 'SAML 2.0', content: samlPanel(info.saml) },
-                  ...(info.ssl ? [{ id: 'ssl', label: 'SSL', content: sslPanel(info.ssl) }] : []),
                 ],
               }),
             ),

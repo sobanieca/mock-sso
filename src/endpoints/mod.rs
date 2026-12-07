@@ -16,7 +16,6 @@ pub mod saml_idp_initiated;
 pub mod saml_metadata;
 pub mod saml_sso;
 pub mod server_info;
-pub mod ssl_ca;
 pub mod token;
 pub mod ui_app;
 pub mod userinfo;

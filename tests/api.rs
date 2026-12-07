@@ -177,6 +177,37 @@ fn a_busy_port_is_reported() {
 }
 
 #[test]
+fn a_plain_start_reuses_the_options_of_the_last_start() {
+    let home = temp_dir("last");
+    let first = Server::start_in(&home, &["--tunnel", "sso.example.dev", "-u", "ada@x.io"]);
+    let port = first.port;
+    let saved = std::fs::read_to_string(home.join(".mock-sso/last-command.json")).unwrap();
+    assert_eq!(
+        json::parse(&saved).unwrap(),
+        json::parse(&format!(
+            r#"["--port","{port}","--tunnel","http://sso.example.dev","--user","ada@x.io"]"#
+        ))
+        .unwrap()
+    );
+    drop(first);
+
+    let issuer = |server: &Server| {
+        let discovery = server.get("/.well-known/openid-configuration").json();
+        get(&discovery, &["issuer"]).to_string()
+    };
+    let again = Server::launch(&home, port, &[]);
+    assert_eq!(issuer(&again), "http://sso.example.dev");
+    drop(again);
+
+    let local = Server::start_in(&home, &["--tunnel", ""]);
+    let local_port = local.port;
+    assert_eq!(issuer(&local), format!("http://localhost:{local_port}"));
+    drop(local);
+    let again = Server::launch(&home, local_port, &[]);
+    assert_eq!(issuer(&again), format!("http://localhost:{local_port}"));
+}
+
+#[test]
 fn discovery_and_metadata_use_the_tunnel_url() {
     let server = Server::start(&["--tunnel", "https://sso.example.dev/"]);
     let discovery = server.get("/.well-known/openid-configuration").json();
@@ -195,58 +226,6 @@ fn discovery_and_metadata_use_the_tunnel_url() {
         login.location().starts_with("/login?request="),
         "the login page stays on the address the browser used"
     );
-}
-
-fn https_get(port: u16, ca: &[u8], host: &str, path: &str) -> String {
-    use rustls::pki_types::{CertificateDer, ServerName, pem::PemObject};
-    use std::io::Read;
-    use std::sync::Arc;
-    let mut roots = rustls::RootCertStore::empty();
-    roots
-        .add(CertificateDer::from_pem_slice(ca).unwrap())
-        .unwrap();
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()
-    .unwrap()
-    .with_root_certificates(roots)
-    .with_no_client_auth();
-    let name = ServerName::try_from(host.to_string()).unwrap();
-    let connection = rustls::ClientConnection::new(Arc::new(config), name).unwrap();
-    let socket = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-    let mut stream = rustls::StreamOwned::new(connection, socket);
-    write!(
-        stream,
-        "GET {path} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: close\r\n\r\n"
-    )
-    .unwrap();
-    let mut raw = Vec::new();
-    let _ = stream.read_to_end(&mut raw);
-    String::from_utf8_lossy(&raw).into_owned()
-}
-
-#[test]
-fn serves_https_with_its_own_certificate_authority() {
-    let server = Server::start(&["--ssl", "--tunnel", "203.0.113.7:30185"]);
-    let ca = std::fs::read(server.home.join(".mock-sso/ssl-ca.pem")).unwrap();
-    for host in ["localhost", "127.0.0.1", "203.0.113.7"] {
-        let info = https_get(server.port, &ca, host, "/api/info");
-        assert!(info.starts_with("HTTP/1.1 200"), "{host}: {info}");
-        assert!(
-            info.contains(r#""baseUrl":"https://203.0.113.7:30185""#),
-            "{info}"
-        );
-    }
-    let served = https_get(server.port, &ca, "localhost", "/ssl/ca.pem");
-    assert!(
-        served.ends_with(std::str::from_utf8(&ca).unwrap()),
-        "{served}"
-    );
-    let plain = server.get("/saml/metadata?a=1");
-    assert_eq!(plain.status, 302);
-    assert_eq!(plain.location(), "https://localhost/saml/metadata?a=1");
-    assert!(Server::start(&[]).get("/ssl/ca.pem").status.eq(&404));
 }
 
 #[test]

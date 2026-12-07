@@ -11,13 +11,13 @@ mod http;
 mod json;
 mod jwt;
 mod keys;
+mod last_command;
 mod oidc;
 mod random;
 mod saml;
 mod saved_users;
 mod settings;
 mod skill;
-mod ssl;
 mod store;
 mod time;
 mod ui_assets;
@@ -55,16 +55,26 @@ fn seed_users(options: &args::Options) -> Result<Vec<User>, String> {
     Ok(unique)
 }
 
-fn serve(args: &[String]) {
-    let options = args::parse(args).unwrap_or_else(|message| fail(&message));
+fn serve(given: &[String]) {
+    let reused = given.is_empty().then(last_command::read).flatten();
+    let options =
+        args::parse(reused.as_deref().unwrap_or(given)).unwrap_or_else(|message| fail(&message));
     let seed_users = seed_users(&options).unwrap_or_else(|message| fail(&message));
     println!("{}", colors::bold(&format!("mock-sso v{VERSION}")));
+    if let Some(last) = &reused {
+        println!(
+            "With the options of the last start: {}",
+            colors::bold(&last_command::display(last))
+        );
+        println!("Start with other options to replace them, or with --tunnel \"\" for none");
+    }
     let listener = TcpListener::bind(("127.0.0.1", options.port)).unwrap_or_else(|err| {
         fail(&format!(
             "Failed to listen on port {}: {err}\nStart it on another port with -p <port>",
             options.port
         ))
     });
+    last_command::save(&options);
     let (keys, generated) = keys::Keys::load_or_generate().unwrap_or_else(|message| fail(&message));
     if generated {
         println!(
@@ -72,25 +82,12 @@ fn serve(args: &[String]) {
             settings::data_dir().unwrap_or_default().display()
         );
     }
-    let scheme = if options.ssl { "https" } else { "http" };
-    let local_url = format!("{scheme}://localhost:{}", options.port);
+    let local_url = format!("http://localhost:{}", options.port);
     let base_url = options.tunnel.clone().unwrap_or_else(|| local_url.clone());
-    let ssl = options.ssl.then(|| {
-        let ssl = ssl::load_or_generate(&ssl::hosts(options.tunnel.as_deref()))
-            .unwrap_or_else(|message| fail(&message));
-        if ssl.made_ca {
-            println!(
-                "Made a new SSL certificate authority: {}",
-                ssl.ca_path.display()
-            );
-        }
-        ssl
-    });
     context::init(Context {
         base_url: base_url.clone(),
         port: options.port,
         tunnel: options.tunnel.is_some(),
-        ssl_ca: ssl.as_ref().map(|ssl| ssl.ca_pem.clone()),
         keys,
         seed_users,
         saved_users: options
@@ -116,27 +113,6 @@ fn serve(args: &[String]) {
         Some(saved) => println!("  Users file      {}", saved.path().display()),
         None => println!("  Users file      none: the users live in the browser (--users)"),
     }
-    if let Some(ssl) = &ssl {
-        let ca_url = format!("{base_url}/ssl/ca.pem");
-        println!("  SSL CA          {}", ssl.ca_path.display());
-        println!("                  {ca_url}");
-        println!();
-        println!("SSL is on: trust the CA once on every machine that calls mock-sso");
-        println!("(the browser and the server of your app), for example:");
-        if options.tunnel.is_some() {
-            println!("  curl -k -o mock-sso-ca.pem {ca_url}");
-            println!("  NODE_EXTRA_CA_CERTS=$PWD/mock-sso-ca.pem node app.js");
-        } else {
-            println!(
-                "  NODE_EXTRA_CA_CERTS={} node app.js",
-                ssl.ca_path.display()
-            );
-        }
-        println!(
-            "More (Linux, macOS, Java, Python): {} or the setup page, SSL tab",
-            colors::bold("mock-sso --help")
-        );
-    }
     println!();
     if options.tunnel.is_some() {
         println!(
@@ -150,7 +126,7 @@ fn serve(args: &[String]) {
     }
 
     update::check_in_background();
-    http::serve(listener, app::handle, ssl.map(|ssl| ssl.config));
+    http::serve(listener, app::handle);
 }
 
 fn main() {

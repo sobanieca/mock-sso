@@ -1,17 +1,14 @@
-//! PEM files and the X.509 certificates mock-sso makes: the certificate of the
-//! signing key, and the certificate authority and server certificate of
-//! `--ssl`.
+//! PEM files and the self-signed X.509 certificate of the signing key.
 
 use crate::{base64, der, random, time};
 use rsa::PrivateKey;
 use rsa::pkcs8::EncodePublicKey;
 use rsa::sha2::Sha256;
-use sha1::{Digest, Sha1};
 use std::path::Path;
 
 const SHA256_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b];
 const COMMON_NAME: &[u8] = &[0x55, 0x04, 0x03];
-pub const DAY: u64 = 24 * 60 * 60;
+const DAY: u64 = 24 * 60 * 60;
 
 pub fn pem(label: &str, der: &[u8]) -> String {
     let body = base64::encode(der);
@@ -59,27 +56,11 @@ fn asn1_time(seconds: u64) -> Vec<u8> {
 }
 
 /// The DER `SubjectPublicKeyInfo` of a key.
-pub fn public_key_info(key: &PrivateKey) -> Result<Vec<u8>, String> {
+fn public_key_info(key: &PrivateKey) -> Result<Vec<u8>, String> {
     key.to_public_key()
         .to_public_key_der()
         .map(|document| document.as_bytes().to_vec())
         .map_err(|err| err.to_string())
-}
-
-/// The key identifier of the subject and authority key identifier extensions.
-pub fn key_id(key: &PrivateKey) -> Result<Vec<u8>, String> {
-    Ok(Sha1::digest(public_key_info(key)?).to_vec())
-}
-
-/// An extension: its object identifier, whether it is critical, and the DER
-/// of its value.
-pub fn extension(oid: &[u8], critical: bool, value: Vec<u8>) -> Vec<u8> {
-    let mut items = vec![der::object_identifier(oid)];
-    if critical {
-        items.push(der::boolean(true));
-    }
-    items.push(der::octet_string(&value));
-    der::sequence(&items)
 }
 
 pub struct Certificate<'a> {
@@ -87,8 +68,6 @@ pub struct Certificate<'a> {
     pub subject: &'a str,
     pub subject_key: &'a PrivateKey,
     pub days: u64,
-    /// A version 1 certificate when empty, version 3 otherwise.
-    pub extensions: Vec<Vec<u8>>,
 }
 
 impl Certificate<'_> {
@@ -98,11 +77,7 @@ impl Certificate<'_> {
         let mut serial = random::bytes(16);
         serial[0] = (serial[0] & 0x7f) | 0x40;
         let now = time::now();
-        let mut fields = Vec::new();
-        if !self.extensions.is_empty() {
-            fields.push(der::tagged(0xa0, &der::unsigned_integer(&[2])));
-        }
-        fields.extend([
+        let to_be_signed = der::sequence(&[
             der::unsigned_integer(&serial),
             algorithm.clone(),
             name(self.issuer),
@@ -113,10 +88,6 @@ impl Certificate<'_> {
             name(self.subject),
             public_key_info(self.subject_key)?,
         ]);
-        if !self.extensions.is_empty() {
-            fields.push(der::tagged(0xa3, &der::sequence(&self.extensions)));
-        }
-        let to_be_signed = der::sequence(&fields);
         let signature = issuer_key
             .pkcs1v15_sign::<Sha256>(&to_be_signed)
             .map_err(|err| err.to_string())?;

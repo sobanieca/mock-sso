@@ -336,12 +336,12 @@
             <h3>Through a tunnel</h3>
             <ol>
               <li>Open a tunnel to the port with <a href="https://github.com/sobanieca/tunnelr">tunnelr</a>: <code>tunnelr my-vps:20185 -p 30185:9090</code></li>
-              <li>Start it with the public address: <code>mock-sso --tunnel 1.2.3.4:30185</code>, or over HTTPS: <code>mock-sso --ssl --tunnel 1.2.3.4:30185</code></li>
+              <li>Start it with the public address: <code>mock-sso --tunnel 1.2.3.4:30185</code>, or behind a tunnel that serves HTTPS: <code>mock-sso --tunnel https://sso.example.com</code>. Next time a plain <code>mock-sso</code> starts it with the same options; <code>--tunnel ""</code> starts without them</li>
               <li>Configure the app on the internet with that URL</li>
             </ol>
           </div>
         </div>
-        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. With <code>--ssl</code> mock-sso serves HTTPS from its own certificate authority, made once and kept in <code>~/.mock-sso/ssl-ca.pem</code>: trust it once on the machines that call mock-sso, and every new tunnel address is covered. On start mock-sso prints where to download it (<code>&lt;base url&gt;/ssl/ca.pem</code>) and how to trust it in your app, for example with <code>NODE_EXTRA_CA_CERTS</code>. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
+        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. mock-sso serves plain HTTP: when your app needs HTTPS, use a tunnel that serves HTTPS with a trusted certificate and pass its <code>https://</code> address. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
       </section>
 
       <section class="install">

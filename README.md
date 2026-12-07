@@ -65,13 +65,13 @@ it).
 ## Usage
 
 ```
-mock-sso [options]        Start the identity provider
+mock-sso [options]        Start the identity provider (no options: those of the last start)
 mock-sso skill [--init]   Print the instructions for AI agents, or write them as a skill
 mock-sso update           Update mock-sso to the latest version
 
   -p, --port <port>       Port to listen on (default 9090)
   -t, --tunnel <url>      The public address of a tunnel to this port
-      --ssl               Serve HTTPS with mock-sso's own certificate authority
+                          (--tunnel "" for none)
       --users <file>      Seed users from a JSON file (can repeat)
   -u, --user <email>      Seed one user by email (can repeat)
 ```
@@ -110,45 +110,24 @@ mock-sso -p 9090 --tunnel 1.2.3.4:30185          # 1.2.3.4 is the address of the
 ```
 
 The issuer, the endpoints, the metadata and the entity ID then all use that URL. An address
-without a scheme, such as `--tunnel 1.2.3.4:30185`, is reached over `http://`, or `https://` with
-`--ssl`.
+without a scheme, such as `--tunnel 1.2.3.4:30185`, is reached over `http://`. Anyone who reaches
+the tunnel can sign in as any user, so keep it open only while you test.
+
+mock-sso remembers the options of the last start in `~/.mock-sso/last-command.json`: a plain
+`mock-sso` starts with them again, tunnel included, and prints them. Options replace them all, and
+`mock-sso --tunnel ""` starts locally on port 9090 with none.
 
 ### HTTPS
 
-tunnelr forwards TCP, so the app gets what mock-sso speaks. `--ssl` makes mock-sso serve HTTPS:
+mock-sso serves plain HTTP. When the app needs mock-sso on `https://`, use a tunnel that serves
+HTTPS with a trusted certificate (such as Cloudflare Tunnel, ngrok, or a reverse proxy with a
+certificate on your VPS) and pass its `https://` address:
 
 ```bash
-mock-sso -p 9090 --ssl --tunnel 1.2.3.4:30185   # https://1.2.3.4:30185
-mock-sso --ssl                                  # https://localhost:9090
+mock-sso --tunnel https://sso.example.com
 ```
 
-On its first `--ssl` run mock-sso makes a certificate authority and keeps it in
-`~/.mock-sso/ssl-ca.pem`, with a server certificate for `localhost`, `127.0.0.1`, `::1` and the
-tunnel host. Both are reused on the next runs. A new tunnel host gets a new server certificate from
-the same authority, so the authority is trusted once.
-
-Trust it on every machine that calls mock-sso: the browser, and the server of your app, which
-fetches the tokens, the JWKS and the metadata. Trusting it in one place does not cover the others:
-browsers on macOS and Windows and most native apps use the system store, but Chrome on Linux and
-Firefox have their own, and Node.js, Java and Python requests keep their own lists.
-
-| Where             | How                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| Linux             | `sudo cp ssl-ca.pem /usr/local/share/ca-certificates/mock-sso.crt && sudo update-ca-certificates` |
-| Chrome on Linux   | `certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n mock-sso -i ssl-ca.pem`                      |
-| macOS             | `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ssl-ca.pem` |
-| Windows           | `certutil -addstore -f Root ssl-ca.pem` (as administrator)                                 |
-| Firefox           | Settings, Certificates, View Certificates, Authorities, Import                             |
-| Node.js           | `NODE_EXTRA_CA_CERTS=ssl-ca.pem`                                                           |
-| Java              | `keytool -importcert -cacerts -alias mock-sso -file ssl-ca.pem -storepass changeit -noprompt` |
-| Python requests   | `REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt` after the Linux step               |
-
-The setup page has an SSL tab with these commands, and `<base url>/ssl/ca.pem` serves the
-authority to a machine that does not have it yet (`curl -k <base url>/ssl/ca.pem`). The key of
-the authority stays in `~/.mock-sso` (mode `0600`): whoever has it can make certificates that
-the machines that trust it accept, so trust it only where you test. A plain `http://` request to
-an `--ssl` port is redirected to `https://`. Anyone who
-reaches the tunnel can sign in as any user, so keep it open only while you test.
+tunnelr forwards TCP, so a tunnelr address is `http://`.
 
 ### Users
 
@@ -231,7 +210,7 @@ It needs `curl`, `openssl` and `python3`.
 ```bash
 scripts/smoke-test.sh http://localhost:9090
 scripts/smoke-test.sh http://1.2.3.4:30185
-CURL_CA_BUNDLE=~/.mock-sso/ssl-ca.pem scripts/smoke-test.sh https://1.2.3.4:30185   # --ssl
+scripts/smoke-test.sh https://sso.example.com
 ```
 
 ### AI agents
