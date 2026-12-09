@@ -200,6 +200,20 @@ fn a_plain_start_reuses_the_options_of_the_last_start() {
     assert_eq!(issuer(&again), "http://sso.example.dev");
     drop(again);
 
+    let agent = Server::launch(&home, port, &["--agent"]);
+    assert_eq!(
+        issuer(&agent),
+        "http://sso.example.dev",
+        "the options of the last start"
+    );
+    assert!(agent.get("/api/info").text().contains(r#""agent":true"#));
+    drop(agent);
+    let saved_again = std::fs::read_to_string(home.join(".mock-sso/last-command.json")).unwrap();
+    assert_eq!(saved_again, saved, "--agent is not kept");
+    let plain = Server::launch(&home, port, &[]);
+    assert!(plain.get("/api/info").text().contains(r#""agent":false"#));
+    drop(plain);
+
     let local = Server::start_in(&home, &["--tunnel", ""]);
     let local_port = local.port;
     assert_eq!(issuer(&local), format!("http://localhost:{local_port}"));

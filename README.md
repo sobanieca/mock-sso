@@ -124,7 +124,8 @@ the tunnel can sign in as any user, so keep it open only while you test.
 
 mock-sso remembers the options of the last start in `~/.mock-sso/last-command.json`: a plain
 `mock-sso` starts with them again, tunnel included, and prints them. Options replace them all, and
-`mock-sso --tunnel ""` starts locally on port 9090 with none.
+`mock-sso --tunnel ""` starts locally on port 9090 with none. `--agent` is not remembered:
+`mock-sso --agent` adds it to the options of the last start.
 
 ### HTTPS
 
@@ -228,7 +229,9 @@ scripts/smoke-test.sh https://sso.example.com
 `/saml/sso`, `/saml/idp-initiated`) is answered right away with the answer that is set, so a
 person asks their coding agent for a user, an error or a broken response and never deals with the
 user interface. The answer lives in memory: each start begins with the first user of `--users` or
-`--user`, else Jane Doe. `--agent` is kept with the options of the last start.
+`--user`, else Jane Doe. `--agent` is never kept with the options of the last start, so a plain
+`mock-sso` shows the login page again; `mock-sso --agent` alone starts agent mode with the other
+options of the last start, such as the tunnel.
 
 ```bash
 mock-sso --agent                                   # start (in the background)

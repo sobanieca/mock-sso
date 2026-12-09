@@ -2,7 +2,8 @@
 //! a plain `mock-sso` starts with them again. Options replace them all, and
 //! `--tunnel ""` alone starts with none. The options are written in full: the
 //! tunnel with its scheme and the `--users` files with absolute paths, so
-//! they work from any folder.
+//! they work from any folder. `--agent` is not kept: agent mode runs only
+//! when it is given.
 
 use crate::args::{DEFAULT_PORT, Options};
 use crate::json::{self, Value};
@@ -28,9 +29,6 @@ pub fn to_args(options: &Options) -> Vec<String> {
     }
     for email in &options.users {
         args.extend(["--user".to_string(), email.clone()]);
-    }
-    if options.agent {
-        args.push("--agent".to_string());
     }
     args
 }
@@ -101,7 +99,6 @@ mod tests {
             "3000",
             "-u",
             "ada@x.io",
-            "--agent",
         ]))
         .unwrap();
         let written = to_args(&options);
@@ -113,12 +110,12 @@ mod tests {
                 "--tunnel",
                 "http://1.2.3.4:30185",
                 "--user",
-                "ada@x.io",
-                "--agent"
+                "ada@x.io"
             ])
         );
         assert_eq!(parse(&written).unwrap(), options);
         assert!(to_args(&parse(&[]).unwrap()).is_empty());
+        assert!(to_args(&parse(&args(&["--agent"])).unwrap()).is_empty());
     }
 
     #[test]

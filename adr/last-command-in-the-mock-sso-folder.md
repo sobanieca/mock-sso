@@ -17,6 +17,9 @@ starts with them again. Options replace them all; `--tunnel ""` is the way to st
   that.
 - A start with the saved options prints them, and how to replace them.
 - Tests, the xtask and scripts always pass `--port`, so they never pick up a person's options.
+- `--agent` is not an option that is kept: it is never written, and it does not count as an option
+  when the saved ones are picked, so `mock-sso --agent` starts agent mode with the saved options
+  (see [agent-mode-answers-without-the-login-page](agent-mode-answers-without-the-login-page.md)).
 
 ## Consequences
 

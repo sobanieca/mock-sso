@@ -25,7 +25,9 @@ memory. It serves no pages.**
   response decoded), so the agent can check the result and find the text to replace.
 - Redirects are sent as redirects; a form post (SAML HTTP-POST, OIDC `form_post`) is a page that
   posts itself. Errors that cannot go back to the app answer plain text instead of `/error`.
-- `--agent` is one of the options of the last start, like `--tunnel`.
+- `--agent` is never kept with the options of the last start: agent mode runs only when it is
+  given, so a plain `mock-sso` always shows the login page. Given alone, it starts with the other
+  options of the last start, so agent mode reopens the tunnel of the last start.
 
 ## Consequences
 

@@ -6,6 +6,9 @@
   (`/oidc/authorize`, `/saml/sso`, `/saml/idp-initiated`) is answered right away with the answer
   that is set, so a person can leave the identity provider to their coding agent. The answer lives
   in memory: each start begins with the first user of `--users` or `--user`, else Jane Doe.
+  `--agent` is not kept with the options of the last start: a plain `mock-sso` shows the login
+  page, and `mock-sso --agent` alone starts agent mode with the other options of the last start,
+  such as the tunnel.
 - Commands set the answer of a running agent mode: `mock-sso user <email> [--name] [--sub]
   [--attr name=value]...` (or the user as JSON), `mock-sso error <code> [<message>]`,
   `mock-sso cancel`, `mock-sso response [<merge patch>] [--replace <from> <to>]...` to edit the

@@ -46,7 +46,10 @@ Options:
                             Every sign-in is answered right away with the
                             answer set by the agent commands below, kept in
                             memory: each start begins with the first user
-                            of --users or --user, else Jane Doe
+                            of --users or --user, else Jane Doe. Not kept
+                            with the last start: give it every time. Alone,
+                            it starts with the other options of the last
+                            start, such as the tunnel
   -h, --help                Show this help
   -v, --version             Show the version
 
@@ -73,7 +76,9 @@ A users file is a JSON array:
 The options of the last start are kept in ~/.mock-sso/last-command.json,
 with the tunnel address in full and the --users files as absolute paths, so
 a plain 'mock-sso' starts with them again from any folder. Options replace
-them all: 'mock-sso --tunnel ""' starts on port 9090 with no tunnel.
+them all: 'mock-sso --tunnel ""' starts on port 9090 with no tunnel. --agent
+is never kept: 'mock-sso --agent' starts agent mode with the options of the
+last start, and the next plain 'mock-sso' shows the login page again.
 
 In agent mode an agent drives the sign-ins with commands, and the person
 never sees a login page: the app redirects to mock-sso and gets the user, the

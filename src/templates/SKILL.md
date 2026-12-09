@@ -43,8 +43,9 @@ mock-sso --agent -p 9090     # in the background; add -u/--users to seed users, 
 
 `--agent` shows no login page and no setup page (every page answers a short text). The answer lives
 in memory: a new start begins with the first user of `--users`/`--user`, else Jane Doe
-(`jane.doe@acme.com`). `--agent` is kept with the options of the last start, so a plain `mock-sso`
-starts in agent mode again; `mock-sso --tunnel ""` starts the login page instead.
+(`jane.doe@acme.com`). `--agent` is never kept with the options of the last start: pass it on every
+start. `mock-sso --agent` alone starts with the other options of the last start (the tunnel, the
+port, the seeded users); any other option replaces them all, as without `--agent`.
 
 Set the answer (each command prints it as a sentence; add `-p <port>` when the port is not the one
 of the last start):

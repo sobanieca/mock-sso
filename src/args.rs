@@ -9,7 +9,7 @@ pub struct Options {
     pub users_files: Vec<String>,
     pub users: Vec<String>,
     /// Sign-ins answer right away with the answer set by the agent commands,
-    /// with no login page.
+    /// with no login page. Not kept with the options of the last start.
     pub agent: bool,
 }
 

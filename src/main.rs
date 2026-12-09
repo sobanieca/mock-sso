@@ -91,10 +91,20 @@ fn print_agent_mode(port: u16) {
     );
 }
 
+/// `--agent` is never kept with the options of the last start: agent mode
+/// runs only when it is given, with the other options of the last start when
+/// it is given alone.
 fn serve(given: &[String]) {
+    let agent = given.iter().any(|arg| arg == "--agent");
+    let given: Vec<String> = given
+        .iter()
+        .filter(|arg| *arg != "--agent")
+        .cloned()
+        .collect();
     let reused = given.is_empty().then(last_command::read).flatten();
-    let options =
-        args::parse(reused.as_deref().unwrap_or(given)).unwrap_or_else(|message| fail(&message));
+    let mut options =
+        args::parse(reused.as_deref().unwrap_or(&given)).unwrap_or_else(|message| fail(&message));
+    options.agent = agent;
     let seed_users = seed_users(&options).unwrap_or_else(|message| fail(&message));
     if options.agent {
         agent::init(

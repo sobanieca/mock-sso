@@ -348,7 +348,7 @@
             <h3>With your coding agent</h3>
             <ol>
               <li>Write the skill once: <code>mock-sso skill --init</code></li>
-              <li>Ask your agent to start <code>mock-sso --agent</code> (add <code>--tunnel</code> as usual) and to sign you in as, say, an admin, or to make the next sign-in fail</li>
+              <li>Ask your agent to start <code>mock-sso --agent</code> (alone it reuses the tunnel and port of the last start; it is never remembered itself, so a plain <code>mock-sso</code> shows the login page again) and to sign you in as, say, an admin, or to make the next sign-in fail</li>
               <li>Click "Sign in" in your app: you are back in it right away with the user, the error or the response the agent set. No page of mock-sso shows up, and the answer lives in memory until the next start</li>
             </ol>
           </div>
