@@ -1,6 +1,6 @@
 [package]
 name = "mock-sso"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "A local SAML 2.0 and OpenID Connect identity provider for testing single sign-on"
 license = "MIT"

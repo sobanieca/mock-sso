@@ -10,6 +10,9 @@ use crate::store::LoginRequest;
 /// A delivery the server can send itself: a redirect, or a form post that the
 /// login page submits.
 pub fn deliver(delivery: Delivery) -> Response {
+    if crate::agent::enabled() {
+        return crate::agent::respond(delivery);
+    }
     match delivery {
         Delivery::Redirect(url) => Response::redirect(&url),
         Delivery::Post { .. } => {

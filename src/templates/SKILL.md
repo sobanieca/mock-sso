@@ -1,13 +1,15 @@
 ---
 name: mock-sso
-description: Test the single sign-on of an app against mock-sso, a local SAML 2.0 and OpenID Connect identity provider. Use when asked to set up, configure or test OIDC, OAuth or SAML login of an app locally or through a tunnel, to sign in as a test user, or to script a sign-in without a browser.
+description: Test the single sign-on of an app against mock-sso, a local SAML 2.0 and OpenID Connect identity provider. Use when asked to set up, configure or test OIDC, OAuth or SAML login of an app locally or through a tunnel, to sign in as a test user, to make the next sign-in return a given user, error or broken response (agent mode), or to script a sign-in without a browser.
 ---
 
 # mock-sso
 
 mock-sso is an identity provider for development. It speaks OpenID Connect and SAML 2.0, accepts
 any client ID, client secret and redirect URI, and shows a login page where the person picks the
-user who signs in. There are no passwords.
+user who signs in. There are no passwords. In agent mode (`--agent`) there is no login page: you set
+who signs in, or which error or response comes back, with commands, and every sign-in is answered
+with it right away.
 
 ## Start it
 
@@ -28,6 +30,80 @@ tunnel to the same port, then start mock-sso with its URL (an address without a 
 `1.2.3.4:30185`, is `http://`). mock-sso serves plain HTTP: for HTTPS, use a tunnel that serves
 HTTPS and pass its `https://` address. The setup page,
 `http://localhost:<port>/`, lists every value with a copy button.
+
+## Agent mode
+
+Use agent mode when the person tests their app and wants you to decide what the identity provider
+answers: they click "Sign in" in their app and land back in it at once, with the user, the error or
+the response you set. They never see a page of mock-sso.
+
+```bash
+mock-sso --agent -p 9090     # in the background; add -u/--users to seed users, --tunnel as usual
+```
+
+`--agent` shows no login page and no setup page (every page answers a short text). The answer lives
+in memory: a new start begins with the first user of `--users`/`--user`, else Jane Doe
+(`jane.doe@acme.com`). `--agent` is kept with the options of the last start, so a plain `mock-sso`
+starts in agent mode again; `mock-sso --tunnel ""` starts the login page instead.
+
+Set the answer (each command prints it as a sentence; add `-p <port>` when the port is not the one
+of the last start):
+
+```bash
+mock-sso user ada@example.com --name "Ada Lovelace" --sub 42 \
+  --attr groups=admins --attr groups=devs --attr level=3     # groups: ["admins","devs"], level: 3
+mock-sso user '{"email":"ada@example.com","attributes":{"roles":["admin"]}}'
+mock-sso error consent_required "Ask for consent again"   # OIDC error and error_description
+mock-sso error RequestDenied "No access"                  # SAML status (or a full status URN)
+mock-sso cancel                                           # OIDC access_denied, SAML AuthnFailed
+mock-sso response '<merge patch>' [--replace <from> <to>]...   # edit the response (below)
+mock-sso status                                           # the answer and the last 20 sign-ins
+mock-sso reset                                            # back to the default user
+```
+
+`--attr` can repeat: a repeated name makes a list. A value that is JSON other than a string (`3`,
+`true`, `null`, `["a"]`, `{...}`) is read as JSON; anything else is a string. `mock-sso user
+<email>` starts from the seeded user of that email: the options replace its fields and add to its
+attributes. The answer applies to every sign-in until it is changed, for OIDC and SAML alike.
+
+`mock-sso response` edits the response of the user or the error that is set, the way the person
+edits it on the login page. Its JSON is a merge patch (RFC 7386: objects merge, `null` removes a
+key, anything else replaces) on the draft of the response:
+
+- OIDC: `{ params, token }`. `params` are the parameters sent back to the redirect URI (`code`,
+  `state`, and `id_token` / `access_token` as objects of claims for the implicit and hybrid
+  flows). `token` is `{ status, body }`, what the token endpoint answers for the code, with
+  `access_token` and `id_token` as objects of claims. Claim objects are signed (RS256) as JWTs; a
+  string is sent as it is (an invalid token: `"id_token":"not-a-jwt"`). `redirectUri` and
+  `responseMode` can change too.
+- SAML: `{ xml, signAssertion, signResponse, action, relayState }`. `--replace <from> <to>`
+  replaces text in the response XML in canonical form (no indentation, the form `mock-sso status`
+  shows) before it is signed; a text that is not there fails the sign-in, and `status` says why.
+
+Each `mock-sso response` call replaces the edits; without arguments it removes them. `user`,
+`error` and `cancel` clear them. A cancel cannot be edited: use `error access_denied` instead.
+The patch can be read from a file (`@patch.json`) or stdin (`-`).
+
+```bash
+mock-sso response '{"token":{"body":{"id_token":{"exp":0}}}}'             # expired (code flow)
+mock-sso response '{"params":{"id_token":{"exp":0}}}'                      # expired (implicit)
+mock-sso response '{"token":{"body":{"id_token":{"aud":"another-app","nonce":null}}}}'
+mock-sso response '{"token":{"status":400,"body":{"error":"invalid_grant","access_token":null,"id_token":null,"refresh_token":null,"token_type":null,"expires_in":null,"scope":null}}}'
+mock-sso response '{"params":{"state":"tampered"}}'
+mock-sso response '{"signAssertion":false,"signResponse":false}'           # unsigned SAML
+mock-sso response --replace '<saml:Audience>urn:sp</saml:Audience>' '<saml:Audience>urn:other</saml:Audience>'
+```
+
+`mock-sso status` prints JSON: `answer`, `summary` and `signIns`, newest first, each with the time,
+the protocol, the app (client ID or SAML audience), the request (`details`), the answer used and
+`delivery`, what went back (`{ redirect }` or `{ post: { action, fields } }`, with `samlResponse`
+decoded), or `error` when the edited response could not be sent. Read it to check that the app got
+what you meant, and to find the text for `--replace`. The commands talk to
+`http://localhost:<port>/api/agent` (`GET`; `PUT` with `{ user } | { error: { code, message } } |
+{ cancel: true }` and `patch`, `replace: [[from, to]]`; `DELETE` to reset) if you prefer HTTP.
+
+A typical loop: set the answer, ask the person to sign in (or drive the app yourself), read
+`mock-sso status` and the app's behaviour, change the answer, repeat.
 
 ## Configure an app
 
@@ -80,6 +156,8 @@ users live in the browser (localStorage, one list per address). A seeded user is
 once.
 
 ## Sign in without a browser
+
+Without `--agent`:
 
 The authorization or SSO request redirects to `/login?request=<id>`. Finish it with the API that
 the login page uses:

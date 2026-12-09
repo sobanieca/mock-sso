@@ -1,6 +1,7 @@
 //! The endpoints, one per file. Each has a `handle(&Request) -> Response`
 //! and is routed in `src/app.rs`.
 
+pub mod agent;
 pub mod discovery;
 pub mod end_session;
 pub mod introspect;
@@ -45,13 +46,19 @@ pub fn cors(response: Response) -> Response {
 }
 
 /// A sign-in that cannot go back to the app ends on the error page of the
-/// user interface.
+/// user interface, or with the message in agent mode, which has none.
 pub fn error_page(message: &str) -> Response {
+    if crate::agent::enabled() {
+        return Response::text(400, message);
+    }
     Response::redirect(&format!("/error?message={}", encode_component(message)))
 }
 
-/// Hands a sign-in to the login page.
+/// Hands a sign-in to the login page, or answers it in agent mode.
 pub fn login_page(login: crate::store::LoginRequest) -> Response {
+    if crate::agent::enabled() {
+        return crate::agent::answer(login);
+    }
     let id = crate::random::hex_id();
     crate::store::LOGINS.insert(id.clone(), login, crate::store::LOGIN_TTL);
     Response::redirect(&format!("/login?request={id}"))

@@ -151,6 +151,48 @@ impl Object {
     pub fn iter(&self) -> impl Iterator<Item = (&String, &Value)> {
         self.entries.iter().map(|(k, v)| (k, v))
     }
+
+    pub fn remove(&mut self, key: &str) -> Option<Value> {
+        let index = self.entries.iter().position(|(k, _)| k == key)?;
+        Some(self.entries.remove(index).1)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The value at `key`, `null` when there is none. The key keeps its
+    /// position.
+    fn remove_or_null(&mut self, key: &str) -> Value {
+        match self.entries.iter_mut().find(|(k, _)| k == key) {
+            Some((_, slot)) => std::mem::replace(slot, Value::Null),
+            None => Value::Null,
+        }
+    }
+}
+
+/// Applies a JSON merge patch (RFC 7386): an object is merged key by key, a
+/// `null` removes the key, any other value replaces the target.
+pub fn merge_patch(target: &mut Value, patch: &Value) {
+    let Value::Object(changes) = patch else {
+        *target = patch.clone();
+        return;
+    };
+    if !matches!(target, Value::Object(_)) {
+        *target = Value::Object(Object::new());
+    }
+    let Value::Object(object) = target else {
+        return;
+    };
+    for (key, change) in changes.iter() {
+        if *change == Value::Null {
+            object.remove(key);
+            continue;
+        }
+        let mut value = object.remove_or_null(key);
+        merge_patch(&mut value, change);
+        object.insert(key.clone(), value);
+    }
 }
 
 /// Builds a `json::Value::Object` from `"key" => value` pairs.
@@ -262,6 +304,49 @@ fn write_string(out: &mut String, s: &str) {
         }
     }
     out.push('"');
+}
+
+/// `JSON.stringify(value, null, 2)`.
+pub fn pretty(value: &Value) -> String {
+    let mut out = String::new();
+    write_pretty(&mut out, value, 0);
+    out
+}
+
+fn write_pretty(out: &mut String, value: &Value, depth: usize) {
+    let indent = |out: &mut String, depth: usize| {
+        out.push('\n');
+        out.push_str(&"  ".repeat(depth));
+    };
+    match value {
+        Value::Array(items) if !items.is_empty() => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                indent(out, depth + 1);
+                write_pretty(out, item, depth + 1);
+            }
+            indent(out, depth);
+            out.push(']');
+        }
+        Value::Object(object) if !object.is_empty() => {
+            out.push('{');
+            for (i, (key, item)) in object.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                indent(out, depth + 1);
+                write_string(out, key);
+                out.push_str(": ");
+                write_pretty(out, item, depth + 1);
+            }
+            indent(out, depth);
+            out.push('}');
+        }
+        other => write_value(out, other),
+    }
 }
 
 /// `JSON.parse(text)`.
@@ -516,6 +601,26 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn merges_a_patch() {
+        let mut target = parse(r#"{"a":1,"b":{"c":2,"d":3},"e":[1]}"#).unwrap();
+        let patch = parse(r#"{"b":{"c":null,"x":true},"e":{"f":1},"a":null,"g":"h"}"#).unwrap();
+        merge_patch(&mut target, &patch);
+        assert_eq!(
+            stringify(&target),
+            r#"{"b":{"d":3,"x":true},"e":{"f":1},"g":"h"}"#
+        );
+    }
+
+    #[test]
+    fn prints_indented() {
+        let value = parse(r#"{"a":[1,{"b":null}],"c":{},"d":[]}"#).unwrap();
+        assert_eq!(
+            pretty(&value),
+            "{\n  \"a\": [\n    1,\n    {\n      \"b\": null\n    }\n  ],\n  \"c\": {},\n  \"d\": []\n}"
+        );
+    }
 
     #[test]
     fn formats_numbers_like_js() {

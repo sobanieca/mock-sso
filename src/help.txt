@@ -9,6 +9,28 @@ Usage:
   mock-sso update           Update mock-sso to the latest version and rewrite
                             the skills that skill --init wrote
 
+Agent mode (a mock-sso started with --agent; -p <port>, default the port of
+the last start):
+  mock-sso user <email> [--name <name>] [--sub <sub>] [--attr <name>=<value>]...
+                            Every sign-in signs in as this user. A seeded
+                            user of the email is the base. --attr can repeat
+                            (a repeated name makes a list); a value that is
+                            JSON (3, true, ["a","b"]) is read as JSON
+  mock-sso user '<json>'    The same, with the user as JSON
+  mock-sso error <code> [<message>]
+                            Every sign-in answers this error: an OIDC error
+                            code, or a SAML status such as RequestDenied
+  mock-sso cancel           Every sign-in is cancelled (OIDC access_denied,
+                            SAML AuthnFailed)
+  mock-sso response [<patch> | @<file> | -] [--replace <from> <to>]...
+                            Edit the response of the user or the error: a
+                            JSON merge patch on the draft the login page
+                            edits, and text replaced in the SAML XML before
+                            it is signed. No arguments: no edits
+  mock-sso status           Print the answer and the last 20 sign-ins, with
+                            what was sent back (JSON)
+  mock-sso reset            Back to the default user, and forget the sign-ins
+
 Options:
   -p, --port <port>         Port to listen on (default 9090)
   -t, --tunnel <url>        The public address of a tunnel to this port, such
@@ -20,6 +42,11 @@ Options:
       --users <file>        Seed users from a JSON file (can repeat). The
                             users then live in the browser, not in a file
   -u, --user <email>        Seed one user by email (can repeat)
+      --agent               Agent mode: no login page and no setup page.
+                            Every sign-in is answered right away with the
+                            answer set by the agent commands below, kept in
+                            memory: each start begins with the first user
+                            of --users or --user, else Jane Doe
   -h, --help                Show this help
   -v, --version             Show the version
 
@@ -47,6 +74,10 @@ The options of the last start are kept in ~/.mock-sso/last-command.json,
 with the tunnel address in full and the --users files as absolute paths, so
 a plain 'mock-sso' starts with them again from any folder. Options replace
 them all: 'mock-sso --tunnel ""' starts on port 9090 with no tunnel.
+
+In agent mode an agent drives the sign-ins with commands, and the person
+never sees a login page: the app redirects to mock-sso and gets the user, the
+error or the edited response that is set. 'mock-sso skill' tells the agent how.
 
 The signing key and its certificate are made on the first run and kept in
 ~/.mock-sso (signing-key.pem, certificate.pem). Delete them to get a new key.

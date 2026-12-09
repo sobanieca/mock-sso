@@ -43,7 +43,29 @@ fn asset_response(asset_path: &str, content: &'static [u8]) -> Response {
         .header("Cache-Control", cache_control)
 }
 
+/// Agent mode shows no pages: every page says how to drive it instead.
+fn agent_mode_page() -> Response {
+    let context = crate::context::get();
+    let summary = crate::agent::status()
+        .and_then(|status| status.get_str("summary").map(str::to_string))
+        .unwrap_or_default();
+    let text = format!(
+        "mock-sso runs in agent mode: it shows no pages, and answers every sign-in right away.\n\
+         {summary}.\n\n\
+         Set the answer with mock-sso user|error|cancel|response, see it and the last sign-ins\n\
+         with mock-sso status. mock-sso skill tells an agent how.\n\n\
+         OIDC issuer     {}\n\
+         SAML metadata   {}\n",
+        context.issuer(),
+        context.url("/saml/metadata"),
+    );
+    Response::text(200, &text).header("Cache-Control", "no-store")
+}
+
 pub fn handle(request: &Request) -> Response {
+    if crate::agent::enabled() {
+        return agent_mode_page();
+    }
     let asset_path = request.path.trim_start_matches('/');
     if let Some(content) = asset(asset_path).filter(|_| !asset_path.is_empty()) {
         return asset_response(asset_path, content);

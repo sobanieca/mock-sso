@@ -29,6 +29,9 @@ pub fn to_args(options: &Options) -> Vec<String> {
     for email in &options.users {
         args.extend(["--user".to_string(), email.clone()]);
     }
+    if options.agent {
+        args.push("--agent".to_string());
+    }
     args
 }
 
@@ -98,6 +101,7 @@ mod tests {
             "3000",
             "-u",
             "ada@x.io",
+            "--agent",
         ]))
         .unwrap();
         let written = to_args(&options);
@@ -109,7 +113,8 @@ mod tests {
                 "--tunnel",
                 "http://1.2.3.4:30185",
                 "--user",
-                "ada@x.io"
+                "ada@x.io",
+                "--agent"
             ])
         );
         assert_eq!(parse(&written).unwrap(), options);

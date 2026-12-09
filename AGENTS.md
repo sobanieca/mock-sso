@@ -60,6 +60,9 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
 - `src/store.rs` - in-memory tables with a time to live: sign-ins waiting for the login page,
   the grants of responses being edited, codes, refresh tokens, playground responses
 - `src/delivery.rs` - how a finished sign-in goes back: a redirect or a form post
+- `src/agent.rs` - agent mode (`--agent`): the answer in memory that every sign-in gets right
+  away, its edits of the response, and the last sign-ins; `src/agent_commands.rs` - the
+  `mock-sso user|error|cancel|response|status|reset` commands, a client of `/api/agent`
 - `src/users.rs` - a user, its claims and SAML attributes, and seed files
 - `src/saved_users.rs` - the users of the login page in `~/.mock-sso/users/<port>.json`, served by
   `GET`/`PUT /api/users`, when no `--users` file is given
@@ -78,7 +81,9 @@ with `POST /api/logins/<id>` (`{ user }`, `{ cancel: true }` or `{ error: { code
 which answers
 `{ redirect }` or `{ post: { action, fields } }`. With `draft: true` a user or an error answers
 `{ draft }`, the response for the person to edit, and `{ response }` sends the edited draft. Scripts
-and tests use the same API.
+and tests use the same API. In agent mode (`--agent`, see
+`adr/agent-mode-answers-without-the-login-page.md`) there is no login page: the requests are
+answered right away with the answer set through `/api/agent`.
 
 ## Code Style Guidelines
 

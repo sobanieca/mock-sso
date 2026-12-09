@@ -26,6 +26,9 @@ to `/login?request=<id>`. The page finishes it through a JSON API.**
   login initiation endpoint of the app with `iss`, and the authorization request that follows
   shows the page.
 - Scripts, tests and agents finish sign-ins with the same API, with no browser.
+- Agent mode (`--agent`) is the exception: the same requests are answered right away with the
+  answer an agent set, with no page (see
+  [agent-mode-answers-without-the-login-page](agent-mode-answers-without-the-login-page.md)).
 
 ## Consequences
 

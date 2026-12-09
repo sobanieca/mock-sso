@@ -25,6 +25,14 @@ pub fn handle(request: &Request) -> Response {
             _ => method_not_allowed(),
         };
     }
+    if path == "/api/agent" {
+        return match method {
+            "GET" | "HEAD" => endpoints::agent::get(request),
+            "PUT" => endpoints::agent::put(request),
+            "DELETE" => endpoints::agent::delete(request),
+            _ => method_not_allowed(),
+        };
+    }
     if path == "/api/users" {
         return match method {
             "GET" | "HEAD" => endpoints::users::get(request),

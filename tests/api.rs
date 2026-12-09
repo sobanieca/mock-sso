@@ -53,6 +53,7 @@ fn prints_help_version_and_skill() {
     let skill = String::from_utf8_lossy(&run(&home, &["skill"]).stdout).into_owned();
     assert!(skill.starts_with("# mock-sso"), "no front matter: {skill}");
     assert!(skill.contains("/api/logins/"));
+    assert!(skill.contains("mock-sso --agent"));
     let wrong = run(&home, &["--nope"]);
     assert!(!wrong.status.success());
     assert!(String::from_utf8_lossy(&wrong.stderr).contains("Unknown option '--nope'"));
@@ -802,4 +803,203 @@ fn sends_a_saml_response_edited_on_the_login_page() {
     .unwrap();
     assert!(response.contains("status:RequestDenied"));
     assert!(!response.contains("Signature"), "{response}");
+}
+
+/// Runs an agent command against `server` and returns what it printed.
+fn agent_command(server: &Server, args: &[&str]) -> String {
+    let port = server.port.to_string();
+    let args: Vec<&str> = args.iter().copied().chain(["-p", &port]).collect();
+    let output = run(&temp_dir("agent"), &args);
+    assert!(
+        output.status.success(),
+        "mock-sso {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// The claims of the ID token of an implicit sign-in in agent mode.
+fn agent_id_token(server: &Server, key: &PublicKey) -> json::Object {
+    let answer = server.get(
+        "/oidc/authorize?client_id=shop&redirect_uri=http://localhost/cb&response_type=id_token&nonce=n1",
+    );
+    assert_eq!(answer.status, 302, "{}", answer.text());
+    let id_token = param(answer.location(), "id_token").expect("an ID token");
+    verified_claims(key, &id_token)
+}
+
+/// The decoded `SAMLResponse` of the page that posts it to the app.
+fn posted_saml_response(page: &support::Response) -> String {
+    assert_eq!(page.status, 200, "{}", page.text());
+    assert!(
+        page.header("content-type")
+            .unwrap()
+            .starts_with("text/html")
+    );
+    let text = page.text();
+    let start = text
+        .find(r#"name="SAMLResponse" value=""#)
+        .expect("the field")
+        + 27;
+    let end = text[start..].find('"').unwrap() + start;
+    String::from_utf8(base64::decode(&text[start..end]).unwrap()).unwrap()
+}
+
+#[test]
+fn agent_mode_answers_oidc_sign_ins_with_the_answer_that_is_set() {
+    let server = Server::start(&["--agent", "-u", "ada@example.com"]);
+    let key = public_key(&server);
+    assert!(server.get("/").text().contains("agent mode"));
+    assert!(server.get("/api/info").text().contains(r#""agent":true"#));
+
+    let answer = server.get(
+        "/oidc/authorize?client_id=shop&redirect_uri=http://localhost/cb&scope=openid&state=s1",
+    );
+    assert_eq!(answer.status, 302);
+    assert!(answer.location().starts_with("http://localhost/cb?code="));
+    assert_eq!(param(answer.location(), "state").as_deref(), Some("s1"));
+    let code = param(answer.location(), "code").unwrap();
+    let tokens = server
+        .post_form(
+            "/oidc/token",
+            &[("grant_type", "authorization_code"), ("code", &code)],
+        )
+        .json();
+    let claims = verified_claims(&key, get(&tokens, &["id_token"]));
+    assert_eq!(get(&claims, &["sub"]), "ada@example.com", "the seeded user");
+
+    let set = agent_command(
+        &server,
+        &[
+            "user",
+            "grace@example.com",
+            "--name",
+            "Grace Hopper",
+            "--attr",
+            "groups=admins",
+        ],
+    );
+    assert!(
+        set.contains("Every sign-in signs in as Grace Hopper <grace@example.com>"),
+        "{set}"
+    );
+    let claims = agent_id_token(&server, &key);
+    assert_eq!(get(&claims, &["email"]), "grace@example.com");
+    assert!(json::stringify(&json::Value::Object(claims)).contains(r#""groups":"admins""#));
+
+    agent_command(
+        &server,
+        &[
+            "response",
+            r#"{"params":{"id_token":{"exp":0,"nonce":null}}}"#,
+        ],
+    );
+    let claims = agent_id_token(&server, &key);
+    assert_eq!(json::stringify(claims.get("exp").unwrap()), "0");
+    assert!(claims.get("nonce").is_none());
+    assert_eq!(get(&claims, &["email"]), "grace@example.com");
+
+    agent_command(&server, &["error", "consent_required", "Ask again"]);
+    let answer = server.get("/oidc/authorize?client_id=a&redirect_uri=http://localhost/cb&state=s");
+    assert_eq!(
+        answer.location(),
+        "http://localhost/cb?error=consent_required&error_description=Ask%20again&state=s"
+    );
+    agent_command(&server, &["cancel"]);
+    let answer = server.get("/oidc/authorize?client_id=a&redirect_uri=http://localhost/cb");
+    assert_eq!(
+        param(answer.location(), "error").as_deref(),
+        Some("access_denied")
+    );
+    let posted = server.get(
+        "/oidc/authorize?client_id=a&redirect_uri=http://localhost/cb&response_mode=form_post",
+    );
+    assert!(
+        posted
+            .text()
+            .contains(r#"name="error" value="access_denied""#),
+        "{}",
+        posted.text()
+    );
+
+    let status = agent_command(&server, &["status"]);
+    assert!(status.contains(r#""cancel": true"#), "{status}");
+    assert!(status.contains(r#""clientId": "shop""#), "{status}");
+    let reset = agent_command(&server, &["reset"]);
+    assert!(reset.contains("ada@example.com"), "{reset}");
+    assert!(!agent_command(&server, &["status"]).contains("clientId"));
+    assert_eq!(
+        server.get("/oidc/authorize").status,
+        400,
+        "no client: the message"
+    );
+}
+
+#[test]
+fn agent_mode_posts_saml_responses() {
+    let server = Server::start(&["--agent"]);
+    let key = public_key(&server);
+    let start = "/saml/idp-initiated?acs=https://sp.example.com/acs&audience=urn:sp&relay_state=r1";
+    let page = server.get(start);
+    assert!(
+        page.text()
+            .contains(r#"action="https://sp.example.com/acs""#)
+    );
+    assert!(page.text().contains(r#"name="RelayState" value="r1""#));
+    let response = posted_saml_response(&page);
+    assert!(response.contains("jane.doe@acme.com"), "the default user");
+    verify_signature(&key, &response, "samlp:Response");
+
+    agent_command(
+        &server,
+        &[
+            "response",
+            r#"{"signResponse":false}"#,
+            "--replace",
+            "<saml:Audience>urn:sp</saml:Audience>",
+            "<saml:Audience>urn:other</saml:Audience>",
+        ],
+    );
+    let response = posted_saml_response(&server.get(start));
+    assert!(response.contains("<saml:Audience>urn:other</saml:Audience>"));
+    verify_signature(&key, &response, "saml:Assertion");
+    let before_assertion = &response[..response.find("<saml:Assertion").unwrap()];
+    assert!(
+        !before_assertion.contains("<ds:Signature"),
+        "the response is unsigned"
+    );
+
+    agent_command(&server, &["response", "--replace", "<nope/>", "x"]);
+    let failed = server.get(start);
+    assert_eq!(failed.status, 500);
+    assert!(failed.text().contains("<nope/>"));
+    assert!(agent_command(&server, &["status"]).contains(r#""error": "The text to replace"#));
+
+    agent_command(&server, &["error", "RequestDenied", "No access"]);
+    let response = posted_saml_response(&server.get(start));
+    assert!(response.contains("urn:oasis:names:tc:SAML:2.0:status:RequestDenied"));
+    verify_signature(&key, &response, "samlp:Response");
+}
+
+#[test]
+fn agent_commands_need_a_server_in_agent_mode() {
+    let server = Server::start(&[]);
+    let home = temp_dir("agent");
+    let port = server.port.to_string();
+    let refused = run(&home, &["user", "a@b.c", "-p", &port]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("not in agent mode"));
+    assert_eq!(
+        server
+            .get("/oidc/authorize?client_id=a&redirect_uri=http://x/cb")
+            .status,
+        302
+    );
+
+    let free = support::free_port().to_string();
+    let missing = run(&home, &["status", "-p", &free]);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("No mock-sso answers on port"));
+    let wrong = run(&home, &["error", "-p", &free]);
+    assert!(String::from_utf8_lossy(&wrong.stderr).contains("needs a code"));
 }

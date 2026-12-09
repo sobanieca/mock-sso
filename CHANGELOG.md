@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.5
+
+- Agent mode: `mock-sso --agent` shows no login page and no setup page. Every sign-in
+  (`/oidc/authorize`, `/saml/sso`, `/saml/idp-initiated`) is answered right away with the answer
+  that is set, so a person can leave the identity provider to their coding agent. The answer lives
+  in memory: each start begins with the first user of `--users` or `--user`, else Jane Doe.
+- Commands set the answer of a running agent mode: `mock-sso user <email> [--name] [--sub]
+  [--attr name=value]...` (or the user as JSON), `mock-sso error <code> [<message>]`,
+  `mock-sso cancel`, `mock-sso response [<merge patch>] [--replace <from> <to>]...` to edit the
+  response as on the login page, `mock-sso status` for the answer and the last 20 sign-ins with
+  what was sent back, and `mock-sso reset`. They take `-p <port>`, else the port of the last start,
+  and use `GET`/`PUT`/`DELETE /api/agent`.
+- The skill (`mock-sso skill`, `--init`) teaches agents the agent mode; `mock-sso update` rewrites
+  the generated skill files.
+
 ## 0.1.4
 
 - `mock-sso` without options starts with the options of the last start, such as `--tunnel`, and

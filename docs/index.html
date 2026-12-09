@@ -235,7 +235,7 @@
 
       <section class="hero">
         <h1>Test single sign-on without a real identity provider.</h1>
-        <p class="lead">Run <code class="name">mock-sso</code> and point your app at it over OpenID Connect or SAML 2.0. Instead of a password, you pick who signs in: any email, any name, any attributes.</p>
+        <p class="lead">Run <code class="name">mock-sso</code> and point your app at it over OpenID Connect or SAML 2.0. Instead of a password, you pick who signs in: any email, any name, any attributes. Or run it in agent mode and let your coding agent decide who signs in, with no login page at all.</p>
 
         <div class="scene" aria-label="An app redirects to mock-sso, a user is picked, the app receives the claims">
           <div class="panel">
@@ -315,13 +315,17 @@
           <p>Sign in against mock-sso as an app would and read the ID token, the UserInfo answer and the SAML assertion it receives.</p>
         </div>
         <div class="point">
-          <h3>For agents too</h3>
-          <p><code>mock-sso skill --init</code> writes a skill for Claude Code, Codex and Cursor, including how to finish a sign-in without a browser.</p>
+          <h3>Agent mode</h3>
+          <p><code>mock-sso --agent</code> drops the login page: every sign-in comes back at once with the user, the error or the edited response your agent set with <code>mock-sso user</code>, <code>error</code>, <code>cancel</code> or <code>response</code>. <code>mock-sso status</code> shows what each sign-in got.</p>
+        </div>
+        <div class="point">
+          <h3>A skill for your agent</h3>
+          <p><code>mock-sso skill --init</code> writes a skill for Claude Code, Codex and Cursor: how to configure an app, drive agent mode and finish a sign-in without a browser.</p>
         </div>
       </section>
 
       <section class="how">
-        <h2>On your machine, or behind a tunnel.</h2>
+        <h2>On your machine, behind a tunnel, or driven by your agent.</h2>
         <p class="lead">Every URL mock-sso hands out starts with its base URL. Locally that is <code>http://localhost:&lt;port&gt;</code>; behind a tunnel it is the public address you pass with <code>--tunnel</code>, so an app running anywhere can reach the issuer, the login page and the metadata.</p>
         <div class="modes">
           <div class="mode">
@@ -340,7 +344,20 @@
               <li>Configure the app on the internet with that URL</li>
             </ol>
           </div>
+          <div class="mode">
+            <h3>With your coding agent</h3>
+            <ol>
+              <li>Write the skill once: <code>mock-sso skill --init</code></li>
+              <li>Ask your agent to start <code>mock-sso --agent</code> (add <code>--tunnel</code> as usual) and to sign you in as, say, an admin, or to make the next sign-in fail</li>
+              <li>Click "Sign in" in your app: you are back in it right away with the user, the error or the response the agent set. No page of mock-sso shows up, and the answer lives in memory until the next start</li>
+            </ol>
+          </div>
         </div>
+        <pre class="example"><code>mock-sso --agent
+mock-sso user ada@example.com --name "Ada Lovelace" --attr groups=admins
+mock-sso error consent_required "Ask for consent again"
+mock-sso response '{"token":{"body":{"id_token":{"exp":0}}}}'
+mock-sso status</code></pre>
         <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. mock-sso serves plain HTTP: when your app needs HTTPS, use a tunnel that serves HTTPS with a trusted certificate and pass its <code>https://</code> address. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
       </section>
 

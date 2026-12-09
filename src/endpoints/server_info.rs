@@ -1,5 +1,6 @@
 //! `GET /api/info`: everything the setup page shows, the seeded users, and
-//! the saved users (`null` when they live in the browser).
+//! the saved users (`null` when they live in the browser or in agent mode),
+//! and whether mock-sso runs in agent mode.
 
 use crate::http::{Request, Response};
 use crate::json::Value;
@@ -49,6 +50,7 @@ pub fn handle(_request: &Request) -> Response {
             "baseUrl" => &context.base_url,
             "port" => u32::from(context.port),
             "tunnel" => context.tunnel,
+            "agent" => crate::agent::enabled(),
             "oidc" => Value::Object(oidc),
             "saml" => Value::Object(saml),
             "seedUsers" => Value::Array(seed_users),

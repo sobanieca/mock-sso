@@ -1,3 +1,5 @@
+mod agent;
+mod agent_commands;
 mod app;
 mod args;
 mod base64;
@@ -55,11 +57,50 @@ fn seed_users(options: &args::Options) -> Result<Vec<User>, String> {
     Ok(unique)
 }
 
+/// The user of agent mode until an agent sets another: the first user seeded
+/// with `--users` or `--user`, else the first default user.
+fn agent_default_user(options: &args::Options, seed_users: &[User]) -> Result<User, String> {
+    let first_seeded = match options.users_files.first() {
+        Some(path) => users::read_seed_file(path)?.into_iter().next(),
+        None => None,
+    }
+    .map(|user| user.email)
+    .or_else(|| options.users.first().cloned());
+    let default = first_seeded
+        .and_then(|email| seed_users.iter().find(|user| user.email == email))
+        .or_else(|| seed_users.first())
+        .cloned();
+    default.ok_or_else(|| "There is no user to sign in".to_string())
+}
+
+fn print_agent_mode(port: u16) {
+    let summary = agent::status()
+        .and_then(|status| status.get_str("summary").map(str::to_string))
+        .unwrap_or_default();
+    let port = match port {
+        args::DEFAULT_PORT => String::new(),
+        port => format!(" -p {port}"),
+    };
+    println!(
+        "{} there is no login page, every sign-in is answered right away.",
+        colors::bold("Agent mode:")
+    );
+    println!("{summary}.");
+    println!(
+        "Set the answer with mock-sso user|error|cancel|response{port}, see it with mock-sso status{port}"
+    );
+}
+
 fn serve(given: &[String]) {
     let reused = given.is_empty().then(last_command::read).flatten();
     let options =
         args::parse(reused.as_deref().unwrap_or(given)).unwrap_or_else(|message| fail(&message));
     let seed_users = seed_users(&options).unwrap_or_else(|message| fail(&message));
+    if options.agent {
+        agent::init(
+            agent_default_user(&options, &seed_users).unwrap_or_else(|message| fail(&message)),
+        );
+    }
     println!("{}", colors::bold(&format!("mock-sso v{VERSION}")));
     if let Some(last) = &reused {
         println!(
@@ -90,18 +131,20 @@ fn serve(given: &[String]) {
         tunnel: options.tunnel.is_some(),
         keys,
         seed_users,
-        saved_users: options
-            .users_files
-            .is_empty()
+        saved_users: (options.users_files.is_empty() && !options.agent)
             .then(|| saved_users::SavedUsers::for_port(options.port))
             .flatten(),
     });
 
     println!();
-    println!(
-        "Open {} to see how to connect your app",
-        colors::bold(&local_url)
-    );
+    if options.agent {
+        print_agent_mode(options.port);
+    } else {
+        println!(
+            "Open {} to see how to connect your app",
+            colors::bold(&local_url)
+        );
+    }
     println!();
     println!("  OIDC issuer     {base_url}");
     println!("  SAML metadata   {base_url}/saml/metadata");
@@ -111,6 +154,9 @@ fn serve(given: &[String]) {
     }
     match &context::get().saved_users {
         Some(saved) => println!("  Users file      {}", saved.path().display()),
+        None if options.agent => {
+            println!("  Users file      none: agent mode keeps the answer in memory")
+        }
         None => println!("  Users file      none: the users live in the browser (--users)"),
     }
     println!();
@@ -139,6 +185,11 @@ fn main() {
         }
         Some("skill" | "skills") => {
             if let Err(message) = skill::execute(&args[1..]) {
+                fail(&message);
+            }
+        }
+        Some(command) if agent_commands::COMMANDS.contains(&command) => {
+            if let Err(message) = agent_commands::execute(command, &args[1..]) {
                 fail(&message);
             }
         }

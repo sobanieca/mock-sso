@@ -8,6 +8,9 @@ pub struct Options {
     pub tunnel: Option<String>,
     pub users_files: Vec<String>,
     pub users: Vec<String>,
+    /// Sign-ins answer right away with the answer set by the agent commands,
+    /// with no login page.
+    pub agent: bool,
 }
 
 /// `--name=value`, or `--name value` / `-n value`.
@@ -62,6 +65,7 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         tunnel: None,
         users_files: Vec::new(),
         users: Vec::new(),
+        agent: false,
     };
     let mut tunnel = None;
     let mut index = 0;
@@ -79,6 +83,8 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
             options.users_files.push(value?);
         } else if let Some(value) = take_value(args, &mut index, "--user", Some("-u")) {
             options.users.push(value?);
+        } else if args[index] == "--agent" {
+            options.agent = true;
         } else {
             return Err(format!(
                 "Unknown option '{}'. Run 'mock-sso --help'",
@@ -120,6 +126,8 @@ mod tests {
         assert_eq!(options.tunnel.as_deref(), Some("https://abc.example.com"));
         assert_eq!(options.users_files, ["u.json"]);
         assert_eq!(options.users, ["ada@x.io"]);
+        assert!(!options.agent);
+        assert!(parse(&args(&["--agent"])).unwrap().agent);
         assert!(parse(&args(&["--port", "x"])).is_err());
         assert!(parse(&args(&["-p"])).is_err());
         assert_eq!(

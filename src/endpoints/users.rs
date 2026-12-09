@@ -9,12 +9,16 @@ use crate::json::Value;
 use crate::saved_users::{SavedUsers, WriteError};
 
 fn saved_users() -> Result<&'static SavedUsers, Response> {
-    context::get().saved_users.as_ref().ok_or_else(|| {
-        json_error(
-            404,
-            "mock-sso was started with --users: the users live in the browser",
-        )
-    })
+    context::get()
+        .saved_users
+        .as_ref()
+        .ok_or_else(|| match crate::agent::enabled() {
+            true => json_error(404, "mock-sso runs in agent mode: it keeps no users"),
+            false => json_error(
+                404,
+                "mock-sso was started with --users: the users live in the browser",
+            ),
+        })
 }
 
 pub fn get(_request: &Request) -> Response {
