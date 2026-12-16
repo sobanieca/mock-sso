@@ -72,23 +72,23 @@ fn state() -> Option<MutexGuard<'static, State>> {
         .map(|state| state.lock().unwrap_or_else(|err| err.into_inner()))
 }
 
-/// A user given as JSON. A seeded user of the same email is the base: the
+/// A user given as JSON. The user of the same email in the list is the base: the
 /// given fields replace its own, the given attributes are merged into its
 /// attributes (a `null` attribute removes it).
-fn user(value: &Value, seed_users: &[User]) -> Result<User, String> {
+fn user(value: &Value, listed: &[User]) -> Result<User, String> {
     let email = match value {
         Value::Object(given) => given.get_str("email").map(str::trim).unwrap_or_default(),
         _ => "",
     };
-    match seed_users
+    match listed
         .iter()
-        .find(|seeded| seeded.email.eq_ignore_ascii_case(email))
+        .find(|listed| listed.email.eq_ignore_ascii_case(email))
     {
-        Some(seeded) => {
-            let mut merged = seeded.to_json();
+        Some(listed) => {
+            let mut merged = listed.to_json();
             json::merge_patch(&mut merged, value);
             if let Value::Object(user) = &mut merged {
-                user.insert("email", &seeded.email);
+                user.insert("email", &listed.email);
             }
             User::from_json(&merged)
         }
@@ -119,7 +119,7 @@ fn replacements(value: Option<&Value>) -> Result<Vec<(String, String)>, String> 
 impl Answer {
     /// Reads `{ user } | { error: { code, message } } | { cancel: true }`,
     /// with `patch` and `replace` to edit the response.
-    pub fn from_json(body: &Object, seed_users: &[User]) -> Result<Answer, String> {
+    pub fn from_json(body: &Object, listed: &[User]) -> Result<Answer, String> {
         let outcome = if body.is_true("cancel") {
             Outcome::Cancel
         } else if let Some(Value::Object(error)) = body.get("error") {
@@ -136,7 +136,7 @@ impl Answer {
                 message: message.to_string(),
             }
         } else if let Some(value) = body.get("user") {
-            Outcome::SignIn(user(value, seed_users)?)
+            Outcome::SignIn(user(value, listed)?)
         } else {
             return Err(
                 "Send { user }, { error: { code, message } } or { cancel: true }".to_string(),
@@ -381,7 +381,7 @@ mod tests {
         }
     }
 
-    fn seeded() -> Vec<User> {
+    fn listed() -> Vec<User> {
         let ada = json::parse(
             r#"{"email":"ada@x.io","name":"Ada Lovelace","attributes":{"groups":["admins"],"team":"R&D"}}"#,
         )
@@ -393,7 +393,7 @@ mod tests {
     fn reads_a_user_over_the_seeded_one() {
         let answer = Answer::from_json(
             &body(r#"{"user":{"email":"ADA@x.io","attributes":{"team":null,"level":3}}}"#),
-            &seeded(),
+            &listed(),
         )
         .unwrap();
         let Outcome::SignIn(user) = &answer.outcome else {
@@ -408,7 +408,7 @@ mod tests {
             answer.summary(),
             "Every sign-in signs in as Ada Lovelace <ada@x.io>"
         );
-        let other = Answer::from_json(&body(r#"{"user":{"email":"al@x.io"}}"#), &seeded()).unwrap();
+        let other = Answer::from_json(&body(r#"{"user":{"email":"al@x.io"}}"#), &listed()).unwrap();
         assert_eq!(
             other.outcome,
             Outcome::SignIn(User::from_email("al@x.io").unwrap())

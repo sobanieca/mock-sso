@@ -17,18 +17,19 @@ mod last_command;
 mod oidc;
 mod random;
 mod saml;
-mod saved_users;
 mod settings;
 mod skill;
 mod store;
 mod time;
 mod ui_assets;
 mod update;
+mod user_list;
 mod users;
 mod xml;
 
 use context::Context;
 use std::net::TcpListener;
+use user_list::UserList;
 use users::User;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -39,38 +40,23 @@ fn fail(message: &str) -> ! {
     std::process::exit(1);
 }
 
-fn seed_users(options: &args::Options) -> Result<Vec<User>, String> {
-    let mut seeded: Vec<User> = users::default_users();
-    for path in &options.users_files {
-        seeded.extend(users::read_seed_file(path)?);
-    }
-    for email in &options.users {
-        seeded.push(User::from_email(email).map_err(|err| format!("--user {email}: {err}"))?);
-    }
-    let mut unique: Vec<User> = Vec::new();
-    for user in seeded {
-        match unique.iter_mut().find(|known| known.email == user.email) {
-            Some(known) => *known = user,
-            None => unique.push(user),
-        }
-    }
-    Ok(unique)
+fn user_list(options: &args::Options) -> Result<UserList, String> {
+    let list = match &options.users_file {
+        Some(file) => UserList::new(file.into(), options.lock),
+        None => UserList::for_port(options.port, options.lock)?,
+    };
+    list.read()?;
+    Ok(list)
 }
 
-/// The user of agent mode until an agent sets another: the first user seeded
-/// with `--users` or `--user`, else the first default user.
-fn agent_default_user(options: &args::Options, seed_users: &[User]) -> Result<User, String> {
-    let first_seeded = match options.users_files.first() {
-        Some(path) => users::read_seed_file(path)?.into_iter().next(),
-        None => None,
-    }
-    .map(|user| user.email)
-    .or_else(|| options.users.first().cloned());
-    let default = first_seeded
-        .and_then(|email| seed_users.iter().find(|user| user.email == email))
-        .or_else(|| seed_users.first())
-        .cloned();
-    default.ok_or_else(|| "There is no user to sign in".to_string())
+/// The user of agent mode until an agent sets another: the first of the list.
+fn agent_default_user(list: &UserList) -> Result<User, String> {
+    list.users()?.into_iter().next().ok_or_else(|| {
+        format!(
+            "Agent mode needs a user: {} has none",
+            list.path().display()
+        )
+    })
 }
 
 fn print_agent_mode(port: u16) {
@@ -105,11 +91,9 @@ fn serve(given: &[String]) {
     let mut options =
         args::parse(reused.as_deref().unwrap_or(&given)).unwrap_or_else(|message| fail(&message));
     options.agent = agent;
-    let seed_users = seed_users(&options).unwrap_or_else(|message| fail(&message));
+    let users = user_list(&options).unwrap_or_else(|message| fail(&message));
     if options.agent {
-        agent::init(
-            agent_default_user(&options, &seed_users).unwrap_or_else(|message| fail(&message)),
-        );
+        agent::init(agent_default_user(&users).unwrap_or_else(|message| fail(&message)));
     }
     println!("{}", colors::bold(&format!("mock-sso v{VERSION}")));
     if let Some(last) = &reused {
@@ -140,10 +124,7 @@ fn serve(given: &[String]) {
         port: options.port,
         tunnel: options.tunnel.is_some(),
         keys,
-        seed_users,
-        saved_users: (options.users_files.is_empty() && !options.agent)
-            .then(|| saved_users::SavedUsers::for_port(options.port))
-            .flatten(),
+        users,
     });
 
     println!();
@@ -158,17 +139,9 @@ fn serve(given: &[String]) {
     println!();
     println!("  OIDC issuer     {base_url}");
     println!("  SAML metadata   {base_url}/saml/metadata");
-    let seeded = context::get().seed_users.len();
-    if seeded > 0 {
-        println!("  Seeded users    {seeded}");
-    }
-    match &context::get().saved_users {
-        Some(saved) => println!("  Users file      {}", saved.path().display()),
-        None if options.agent => {
-            println!("  Users file      none: agent mode keeps the answer in memory")
-        }
-        None => println!("  Users file      none: the users live in the browser (--users)"),
-    }
+    let users = &context::get().users;
+    let locked = if users.locked() { " (locked)" } else { "" };
+    println!("  Users file      {}{locked}", users.path().display());
     println!();
     if options.tunnel.is_some() {
         println!(

@@ -25,7 +25,7 @@ field. When a decision changes, replace the file. When it is dropped, delete the
 | Decision | Summary |
 | --- | --- |
 | [the-login-page-drives-every-sign-in](the-login-page-drives-every-sign-in.md) | requests wait for `/login`; a JSON API finishes them |
-| [users-in-a-file-of-the-port](users-in-a-file-of-the-port.md) | users in `~/.mock-sso/users/<port>.json`; in the browser with `--users` |
+| [users-in-one-file](users-in-one-file.md) | users in the `--users` file, else `~/.mock-sso/users/<port>.json`; `--lock` makes them read only |
 | [keyboard-first-login-page](keyboard-first-login-page.md) | a focused listbox; Enter signs in as the last used user |
 | [responses-edited-on-the-login-page](responses-edited-on-the-login-page.md) | a draft of the response to edit; mock-sso signs what is sent |
 | [agent-mode-answers-without-the-login-page](agent-mode-answers-without-the-login-page.md) | `--agent`: commands set one answer in memory; every sign-in gets it at once |

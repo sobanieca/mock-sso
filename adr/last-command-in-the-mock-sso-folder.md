@@ -11,7 +11,7 @@ A tunnel address is long and changes rarely: a person behind a tunnel types the 
 starts with them again. Options replace them all; `--tunnel ""` is the way to start with none.**
 
 - The options are written in full: the tunnel address with its scheme, the port when it is not the
-  default, and the `--users` files as absolute paths, so they work from any folder.
+  default, the `--users` file as an absolute path, so it works from any folder, and `--lock`.
 - Options are not merged with the saved ones: what is typed is what runs, and is saved. `--tunnel
   ""` means no tunnel, so `mock-sso --tunnel ""` starts on port 9090 with nothing else and saves
   that.

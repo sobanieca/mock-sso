@@ -124,6 +124,9 @@ pub fn handle(request: &Request, id: &str) -> Response {
         return json_error(404, EXPIRED);
     };
     DRAFT_GRANTS.remove(id);
+    if let Answer::SignIn(user) = &answer {
+        crate::context::get().users.set_last_used(&user.email);
+    }
     let delivery = match (login, answer) {
         (LoginRequest::Oidc(oidc), Answer::SignIn(user)) => oidc.complete(user),
         (LoginRequest::Oidc(oidc), Answer::Cancel) => oidc.cancel(),

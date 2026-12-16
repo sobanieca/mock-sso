@@ -27,9 +27,9 @@ pub fn put(request: &Request) -> Response {
     if !agent::enabled() {
         return status();
     }
-    let answer = request
-        .json()
-        .and_then(|body| Answer::from_json(&body, &context::get().seed_users));
+    let answer = request.json().and_then(|body| {
+        Answer::from_json(&body, &context::get().users.users().unwrap_or_default())
+    });
     match answer {
         Ok(answer) => {
             agent::set(answer);

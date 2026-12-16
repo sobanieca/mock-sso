@@ -3,7 +3,7 @@
 //! - `cargo verify`: formatting, lints and tests (run before committing)
 //! - `cargo build-ui`: builds `ui/` with imp into `ui/dist`, which `build.rs`
 //!   embeds into the server
-//! - `cargo dev`: builds the UI and starts mock-sso with a seeded user
+//! - `cargo dev`: builds the UI and starts mock-sso on port 9090
 //! - `cargo smoke`: starts mock-sso on a free port and runs
 //!   `scripts/smoke-test.sh` against it
 
@@ -144,8 +144,8 @@ fn main() -> ExitCode {
                         "--package",
                         "mock-sso",
                         "--",
-                        "--user",
-                        "ada.lovelace@example.com",
+                        "--port",
+                        "9090",
                     ],
                     &root,
                 )

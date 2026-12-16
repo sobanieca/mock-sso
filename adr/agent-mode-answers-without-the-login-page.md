@@ -19,8 +19,8 @@ memory. It serves no pages.**
   `DELETE /api/agent` on `localhost:<port>`; `-p` picks the port, else the one of the last start.
   A command is one call, so an agent needs no state of its own.
 - The answer applies to every sign-in until it changes: one answer for OIDC and SAML, no queue.
-- It lives in memory. A start begins with the first user of `--users`/`--user`, else Jane Doe; the
-  users file of the port is neither read nor written.
+- It lives in memory. A start begins with the first user of the users file (`--users`, else the
+  file of the port); agent mode never writes that file.
 - The last 20 sign-ins are kept with the request, the answer and what was sent back (the SAML
   response decoded), so the agent can check the result and find the text to replace.
 - Redirects are sent as redirects; a form post (SAML HTTP-POST, OIDC `form_post`) is a page that

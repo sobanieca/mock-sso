@@ -180,13 +180,13 @@ fn a_busy_port_is_reported() {
 #[test]
 fn a_plain_start_reuses_the_options_of_the_last_start() {
     let home = temp_dir("last");
-    let first = Server::start_in(&home, &["--tunnel", "sso.example.dev", "-u", "ada@x.io"]);
+    let first = Server::start_in(&home, &["--tunnel", "sso.example.dev"]);
     let port = first.port;
     let saved = std::fs::read_to_string(home.join(".mock-sso/last-command.json")).unwrap();
     assert_eq!(
         json::parse(&saved).unwrap(),
         json::parse(&format!(
-            r#"["--port","{port}","--tunnel","http://sso.example.dev","--user","ada@x.io"]"#
+            r#"["--port","{port}","--tunnel","http://sso.example.dev"]"#
         ))
         .unwrap()
     );
@@ -244,54 +244,25 @@ fn discovery_and_metadata_use_the_tunnel_url() {
 }
 
 #[test]
-fn serves_seeded_users() {
-    let dir = temp_dir("seed");
+fn keeps_the_users_in_the_users_file() {
+    let dir = temp_dir("users-file");
     let file = dir.join("users.json");
-    std::fs::File::create(&file)
-        .unwrap()
-        .write_all(br#"[{"email":"grace@example.com","name":"Grace Hopper","attributes":{"groups":["navy"]}}]"#)
-        .unwrap();
-    let server = Server::start(&[
-        "--users",
-        file.to_str().unwrap(),
-        "-u",
-        "alan.turing@example.com",
-    ]);
-    let info = server.get("/api/info").text();
-    assert!(info.contains(r#"{"sub":"grace@example.com","email":"grace@example.com","name":"Grace Hopper","attributes":{"groups":["navy"]}}"#), "{info}");
-    assert!(info.contains(r#""name":"Alan Turing""#), "{info}");
-    assert!(
-        info.contains(r#""email":"jane.doe@acme.com","name":"Jane Doe""#),
-        "{info}"
-    );
-    assert!(
-        info.contains(r#""email":"john.doe@acme.com","name":"John Doe""#),
-        "{info}"
-    );
-
-    assert!(info.contains(r#""savedUsers":null"#), "{info}");
-    assert_eq!(server.get("/api/users").status, 404);
-
-    std::fs::write(&file, r#"[{"name":"No Email"}]"#).unwrap();
-    let output = run(&dir, &["--users", file.to_str().unwrap()]);
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("user 1: A user needs an email"));
-}
-
-#[test]
-fn keeps_the_users_in_a_file_of_the_port() {
-    let server = Server::start(&["-u", "alan.turing@example.com"]);
-    let file = server
-        .home
-        .join(format!(".mock-sso/users/{}.json", server.port));
+    let grace =
+        r#"[{"email":"grace@example.com","name":"Grace Hopper","attributes":{"groups":["navy"]}}]"#;
+    std::fs::write(&file, grace).unwrap();
+    let server = Server::start(&["--users", file.to_str().unwrap()]);
     let info = server.get("/api/info").json();
-    let Some(json::Value::Object(saved)) = info.get("savedUsers") else {
-        panic!("no savedUsers: {info:?}");
-    };
-    assert_eq!(saved.get_str("file"), file.to_str());
-    assert_eq!(saved.get("users"), Some(&json::Value::Array(Vec::new())));
+    let users = json::stringify(info.get("users").unwrap());
+    assert_eq!(
+        users,
+        format!(
+            r#"{{"file":{},"locked":false,"users":{grace},"lastUsed":null}}"#,
+            json::stringify(&json::Value::String(file.display().to_string()))
+        ),
+        "only the users of the file"
+    );
 
-    let list = r#"{"users":[{"id":"a1","email":"ada@example.com","name":"Ada","sub":"","attributes":[{"name":"groups","value":"[\"admins\"]"}],"lastUsedAt":1700000000000}],"seededEmails":["alan.turing@example.com"]}"#;
+    let list = r#"{"users":[{"email":"ada@example.com","attributes":{"groups":["admins"]}}]}"#;
     let put = server.request(
         "PUT",
         "/api/users",
@@ -299,13 +270,14 @@ fn keeps_the_users_in_a_file_of_the_port() {
         list.as_bytes(),
     );
     assert_eq!(put.status, 200, "{}", put.text());
-    assert_eq!(server.get("/api/users").text(), list);
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), list);
+    let written = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(
+        json::parse(&written).unwrap(),
+        json::parse(r#"[{"email":"ada@example.com","attributes":{"groups":["admins"]}}]"#).unwrap()
+    );
     assert!(
-        server
-            .get("/api/info")
-            .text()
-            .contains(list.trim_end_matches('}'))
+        written.starts_with("[\n  {"),
+        "written for people: {written}"
     );
 
     let invalid = server.request(
@@ -315,8 +287,90 @@ fn keeps_the_users_in_a_file_of_the_port() {
         br#"{"users":[{"name":"No Email"}]}"#,
     );
     assert_eq!(invalid.status, 400);
-    assert!(invalid.text().contains("user 1 needs an email"));
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), list);
+    assert!(invalid.text().contains("user 1: A user needs an email"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), written);
+
+    let login = server.get("/oidc/authorize?client_id=a&redirect_uri=https://app.example.com/cb");
+    let id = param(login.location(), "request").unwrap();
+    let signed_in = server.post_json(
+        &format!("/api/logins/{id}"),
+        r#"{"user":{"email":"ada@example.com"}}"#,
+    );
+    assert_eq!(signed_in.status, 200, "{}", signed_in.text());
+    assert_eq!(
+        server.get("/api/users").json().get_str("lastUsed"),
+        Some("ada@example.com")
+    );
+    drop(server);
+
+    std::fs::write(&file, r#"[{"name":"No Email"}]"#).unwrap();
+    let output = run(&dir, &["--users", file.to_str().unwrap()]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("user 1: A user needs an email"));
+
+    let output = run(
+        &dir,
+        &["--users", dir.join("missing.json").to_str().unwrap()],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("missing.json"));
+
+    let output = run(&dir, &["-u", "ada@example.com"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("Unknown option '-u'"));
+}
+
+#[test]
+fn starts_the_file_of_the_port_with_the_default_users() {
+    let server = Server::start(&[]);
+    let file = server
+        .home
+        .join(format!(".mock-sso/users/{}.json", server.port));
+    let users = server.get("/api/users").json();
+    assert_eq!(users.get_str("file"), file.to_str());
+    assert_eq!(
+        json::stringify(users.get("users").unwrap()),
+        r#"[{"email":"jane.doe@acme.com","name":"Jane Doe"},{"email":"john.doe@acme.com","name":"John Doe"}]"#
+    );
+    assert!(file.exists());
+
+    let list = r#"{"users":[{"email":"ada@example.com"}]}"#;
+    let put = server.request(
+        "PUT",
+        "/api/users",
+        &[("Content-Type", "application/json")],
+        list.as_bytes(),
+    );
+    assert_eq!(put.status, 200, "{}", put.text());
+    let (home, port) = (server.home.clone(), server.port);
+    drop(server);
+    let again = Server::launch(&home, port, &["--port", &port.to_string()]);
+    assert_eq!(
+        json::stringify(again.get("/api/users").json().get("users").unwrap()),
+        r#"[{"email":"ada@example.com"}]"#,
+        "a removed default user stays removed"
+    );
+}
+
+#[test]
+fn a_locked_list_cannot_be_changed() {
+    let server = Server::start(&["--lock"]);
+    let users = server.get("/api/users").json();
+    assert_eq!(users.get("locked"), Some(&json::Value::Bool(true)));
+    let put = server.request(
+        "PUT",
+        "/api/users",
+        &[("Content-Type", "application/json")],
+        br#"{"users":[{"email":"ada@example.com"}]}"#,
+    );
+    assert_eq!(put.status, 403);
+    assert!(put.text().contains("--lock"));
+    assert!(
+        server
+            .get("/api/users")
+            .text()
+            .contains("jane.doe@acme.com")
+    );
 }
 
 #[test]
@@ -861,7 +915,13 @@ fn posted_saml_response(page: &support::Response) -> String {
 
 #[test]
 fn agent_mode_answers_oidc_sign_ins_with_the_answer_that_is_set() {
-    let server = Server::start(&["--agent", "-u", "ada@example.com"]);
+    let file = temp_dir("agent-users").join("users.json");
+    std::fs::write(
+        &file,
+        r#"[{"email":"ada@example.com"},{"email":"alan@example.com"}]"#,
+    )
+    .unwrap();
+    let server = Server::start(&["--agent", "--users", file.to_str().unwrap()]);
     let key = public_key(&server);
     assert!(server.get("/").text().contains("agent mode"));
     assert!(server.get("/api/info").text().contains(r#""agent":true"#));

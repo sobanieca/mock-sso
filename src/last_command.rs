@@ -1,7 +1,7 @@
 //! The options of the last start, kept in `~/.mock-sso/last-command.json`:
 //! a plain `mock-sso` starts with them again. Options replace them all, and
 //! `--tunnel ""` alone starts with none. The options are written in full: the
-//! tunnel with its scheme and the `--users` files with absolute paths, so
+//! tunnel with its scheme and the `--users` file with an absolute path, so
 //! they work from any folder. `--agent` is not kept: agent mode runs only
 //! when it is given.
 
@@ -21,14 +21,14 @@ pub fn to_args(options: &Options) -> Vec<String> {
     if let Some(tunnel) = &options.tunnel {
         args.extend(["--tunnel".to_string(), tunnel.clone()]);
     }
-    for file in &options.users_files {
+    if let Some(file) = &options.users_file {
         let file = std::path::absolute(file)
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| file.clone());
         args.extend(["--users".to_string(), file]);
     }
-    for email in &options.users {
-        args.extend(["--user".to_string(), email.clone()]);
+    if options.lock {
+        args.push("--lock".to_string());
     }
     args
 }
@@ -92,15 +92,7 @@ mod tests {
 
     #[test]
     fn writes_the_options_in_full() {
-        let options = parse(&args(&[
-            "-t",
-            "1.2.3.4:30185",
-            "-p",
-            "3000",
-            "-u",
-            "ada@x.io",
-        ]))
-        .unwrap();
+        let options = parse(&args(&["-t", "1.2.3.4:30185", "-p", "3000", "--lock"])).unwrap();
         let written = to_args(&options);
         assert_eq!(
             written,
@@ -109,8 +101,7 @@ mod tests {
                 "3000",
                 "--tunnel",
                 "http://1.2.3.4:30185",
-                "--user",
-                "ada@x.io"
+                "--lock"
             ])
         );
         assert_eq!(parse(&written).unwrap(), options);
@@ -119,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn makes_users_files_absolute() {
+    fn makes_the_users_file_absolute() {
         let written = to_args(&parse(&args(&["--users", "u.json"])).unwrap());
         assert_eq!(written[0], "--users");
         assert!(PathBuf::from(&written[1]).is_absolute());

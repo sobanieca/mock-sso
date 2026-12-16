@@ -44,10 +44,10 @@ const onKey = (self, actions) => (event) => {
   }
   if (key === 'e' || key === 'E') {
     const user = activeUser(self)
-    if (user) actions.onEdit(user)
+    if (user) actions.onEdit?.(user)
     return handled()
   }
-  if (key === 'n' || key === 'N') return handled(actions.onNew())
+  if (key === 'n' || key === 'N') return handled(actions.onNew?.())
   if (key === 'x' || key === 'X') return handled(actions.onError())
   if (key === 'r' || key === 'R') return handled(actions.onToggleEditResponse())
   if (key === 'Escape') return handled(actions.onCancel())

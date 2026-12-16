@@ -1,5 +1,5 @@
-// The users of the login page: plain data kept in localStorage, one list per
-// address of mock-sso (each port and each tunnel is its own origin).
+// The users of the login page: plain data, kept by the server in one file
+// (`users` of /api/info, saved with PUT /api/users).
 
 import { randomHex } from './random.js'
 
@@ -22,57 +22,43 @@ export const parseAttributeValue = (value) => {
 export const formatAttributeValue = (value) =>
   typeof value === 'string' ? value : JSON.stringify(value)
 
-// `{ email, name, sub, attributes: { key: value } }` from the server or a
-// seed file -> a user of the list.
-export const fromSeed = (seed) => ({
+// `{ email, name, sub, attributes: { key: value } }` of the users file -> a
+// user of the list.
+export const fromFile = (user) => ({
   id: newId(),
-  email: seed.email,
-  name: seed.name ?? '',
-  sub: seed.sub && seed.sub !== seed.email ? seed.sub : '',
-  attributes: Object.entries(seed.attributes ?? {}).map(([name, value]) => ({
+  email: user.email,
+  name: user.name ?? '',
+  sub: user.sub && user.sub !== user.email ? user.sub : '',
+  attributes: Object.entries(user.attributes ?? {}).map(([name, value]) => ({
     name,
     value: formatAttributeValue(value),
   })),
-  lastUsedAt: null,
 })
 
-// The user as the server reads it on a sign-in.
-export const toPayload = (user) => ({
-  email: user.email.trim(),
-  name: user.name.trim() || undefined,
-  sub: user.sub.trim() || undefined,
-  attributes: Object.fromEntries(
+// The user as the server reads it, on a sign-in and in the users file.
+export const toPayload = (user) => {
+  const attributes = Object.fromEntries(
     user.attributes
       .filter((attribute) => attribute.name.trim())
       .map((attribute) => [attribute.name.trim(), parseAttributeValue(attribute.value)]),
-  ),
-})
-
-// Adds every seeded user the browser has not seen yet, once: a seeded user the
-// person removed stays removed.
-export const mergeSeeds = (users, seen, seeds) => {
-  const fresh = seeds.filter(
-    (seed) => !seen.includes(seed.email) && !users.some((user) => user.email === seed.email),
   )
   return {
-    users: [...users, ...fresh.map(fromSeed)],
-    seen: [...new Set([...seen, ...seeds.map((seed) => seed.email)])],
+    email: user.email.trim(),
+    name: user.name.trim() || undefined,
+    sub: user.sub.trim() || undefined,
+    attributes: Object.keys(attributes).length ? attributes : undefined,
   }
 }
 
-// The last used user first, then the others by name.
-export const sortUsers = (users) =>
-  [...users].sort((a, b) => {
-    if ((b.lastUsedAt ?? 0) !== (a.lastUsedAt ?? 0))
-      return (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)
-    return displayName(a).localeCompare(displayName(b))
-  })
+// The user of the last sign-in, by its email.
+export const lastUsed = (users, email) =>
+  (email && users.find((user) => user.email.toLowerCase() === email.toLowerCase())) || null
 
-export const lastUsed = (users) =>
-  users.reduce(
-    (best, user) => (user.lastUsedAt && user.lastUsedAt > (best?.lastUsedAt ?? 0) ? user : best),
-    null,
-  )
+// The user of the last sign-in first, then the others in the order of the file.
+export const sortUsers = (users, email) => {
+  const recent = lastUsed(users, email)
+  return recent ? [recent, ...users.filter((user) => user !== recent)] : users
+}
 
 // The user a login_hint names: by email (any case) or by sub.
 export const hintedUser = (users, hint) => {
@@ -87,9 +73,6 @@ export const hintedUser = (users, hint) => {
 
 export const displayName = (user) => user.name.trim() || user.email
 
-export const markUsed = (users, id, now = Date.now()) =>
-  users.map((user) => (user.id === id ? { ...user, lastUsedAt: now } : user))
-
 export const saveUser = (users, user) =>
   users.some((item) => item.id === user.id)
     ? users.map((item) => (item.id === user.id ? user : item))
@@ -103,11 +86,10 @@ export const emptyUser = () => ({
   name: '',
   sub: '',
   attributes: [],
-  lastUsedAt: null,
 })
 
 // The list as a `--users` file.
-export const toSeedFile = (users) =>
+export const toUsersFile = (users) =>
   JSON.stringify(
     users.map((user) => toPayload(user)),
     null,

@@ -17,7 +17,7 @@ with it right away.
 mock-sso                                   # the options of the last start (none at first)
 mock-sso --tunnel ""                       # http://localhost:9090, without the last options
 mock-sso -p 9191                           # another port
-mock-sso --users users.json -u ada@example.com   # seed users
+mock-sso --users users.json --lock         # the users of a file, read only
 mock-sso -p 9090 --tunnel 1.2.3.4:30185   # behind a tunnelr tunnel (http)
 mock-sso -p 9090 --tunnel https://sso.example.com   # behind a tunnel that serves https
 ```
@@ -38,14 +38,14 @@ answers: they click "Sign in" in their app and land back in it at once, with the
 the response you set. They never see a page of mock-sso.
 
 ```bash
-mock-sso --agent -p 9090     # in the background; add -u/--users to seed users, --tunnel as usual
+mock-sso --agent -p 9090     # in the background; --users and --tunnel as usual
 ```
 
 `--agent` shows no login page and no setup page (every page answers a short text). The answer lives
-in memory: a new start begins with the first user of `--users`/`--user`, else Jane Doe
-(`jane.doe@acme.com`). `--agent` is never kept with the options of the last start: pass it on every
+in memory: a new start begins with the first user of the users file (Jane Doe,
+`jane.doe@acme.com`, in a new file of a port). `--agent` is never kept with the options of the last start: pass it on every
 start. `mock-sso --agent` alone starts with the other options of the last start (the tunnel, the
-port, the seeded users); any other option replaces them all, as without `--agent`.
+port, the users file); any other option replaces them all, as without `--agent`.
 
 Set the answer (each command prints it as a sentence; add `-p <port>` when the port is not the one
 of the last start):
@@ -64,7 +64,7 @@ mock-sso reset                                            # back to the default 
 
 `--attr` can repeat: a repeated name makes a list. A value that is JSON other than a string (`3`,
 `true`, `null`, `["a"]`, `{...}`) is read as JSON; anything else is a string. `mock-sso user
-<email>` starts from the seeded user of that email: the options replace its fields and add to its
+<email>` starts from the user of that email in the users file: the options replace its fields and add to its
 attributes. The answer applies to every sign-in until it is changed, for OIDC and SAML alike.
 
 `mock-sso response` edits the response of the user or the error that is set, the way the person
@@ -150,11 +150,11 @@ The response and the assertion are signed (RSA-SHA256, exclusive C14N). The audi
 A user is `{ "email", "name", "sub", "attributes": { ... } }`. `sub` defaults to the email.
 The attributes become OIDC claims and SAML attributes; an array value gives several SAML values.
 Every user also has `email`, `email_verified`, `name`, `given_name`, `family_name` and
-`preferred_username`. `jane.doe@acme.com` (Jane Doe) and `john.doe@acme.com` (John Doe) are always
-seeded. mock-sso keeps the users in `~/.mock-sso/users/<port>.json` (`GET`/`PUT /api/users`,
-`{ users, seededEmails }`), one list per port. Started with `--users <file>`, it keeps no file: the
-users live in the browser (localStorage, one list per address). A seeded user is added to the list
-once.
+`preferred_username`. mock-sso keeps the users in one file, a JSON array of these objects:
+`~/.mock-sso/users/<port>.json`, which starts with `jane.doe@acme.com` (Jane Doe) and
+`john.doe@acme.com` (John Doe), or the file given with `--users <file>`, which is the whole list.
+Read and replace it with `GET`/`PUT /api/users` (`{ users }`), or edit the file: it is read on every
+call. With `--lock` the list is read only (`PUT` answers 403).
 
 ## Sign in without a browser
 

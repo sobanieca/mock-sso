@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6
+
+- The users live in one file: `--users <file>` if given, else `~/.mock-sso/users/<port>.json`,
+  which starts with Jane Doe and John Doe. Changes on the page are written to that file, a JSON
+  array of `{ email, name, sub, attributes }`; no list lives in the browser any more. A `--users`
+  file is the whole list, and is given once. The file of a port of an earlier version is not read:
+  delete it.
+- `--lock`: the users cannot be added, edited or removed.
+- The user of the last sign-in is kept in memory and comes first, then the order of the file.
+- Removed `-u`/`--user <email>`: put the user in the users file.
+
 ## 0.1.5
 
 - Agent mode: `mock-sso --agent` shows no login page and no setup page. Every sign-in

@@ -1,5 +1,6 @@
-// The API of mock-sso for `imp start` and the e2e specs: one seeded user, and
-// a sign-in waiting on the login page for every request id.
+// The API of mock-sso for `imp start` and the e2e specs: the users file with
+// one user, kept in memory, and a sign-in waiting on the login page for every
+// request id.
 
 const base = 'http://localhost:9090'
 
@@ -34,19 +35,31 @@ const info = {
     sha1: 'EF:01',
     nameIdFormats: ['urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress'],
   },
-  seedUsers: [
+}
+
+const users = {
+  file: '/home/ada/.mock-sso/users/9090.json',
+  locked: false,
+  users: [
     {
-      sub: 'ada.lovelace@example.com',
       email: 'ada.lovelace@example.com',
       name: 'Ada Lovelace',
       attributes: { groups: ['admins'] },
     },
   ],
-  savedUsers: null,
+  lastUsed: null,
 }
 
 export const mocks = [
-  { route: 'GET /api/info', handler: () => ({ body: info }) },
+  { route: 'GET /api/info', handler: () => ({ body: { ...info, users } }) },
+  { route: 'GET /api/users', handler: () => ({ body: users }) },
+  {
+    route: 'PUT /api/users',
+    handler: (request) => {
+      users.users = request.body.users
+      return { body: { ok: true } }
+    },
+  },
   {
     route: 'GET /api/logins/:id',
     handler: (request) =>
@@ -88,13 +101,14 @@ export const mocks = [
           },
         }
       }
+      if (request.body.user) users.lastUsed = request.body.user.email
       return {
         body: {
           redirect: request.body.cancel
             ? '/signed-out?cancelled=1'
             : request.body.error
               ? `/signed-out?error=${encodeURIComponent(request.body.error.code)}&message=${encodeURIComponent(request.body.error.message)}`
-              : `/signed-out?email=${encodeURIComponent(request.body.user.email)}&groups=${encodeURIComponent(JSON.stringify(request.body.user.attributes.groups ?? null))}`,
+              : `/signed-out?email=${encodeURIComponent(request.body.user.email)}&groups=${encodeURIComponent(JSON.stringify(request.body.user.attributes?.groups ?? null))}`,
         },
       }
     },

@@ -108,12 +108,13 @@ fn password(request: &Request) -> Response {
     let Some(username) = request.param_value("username") else {
         return error(400, "invalid_request", "username is missing");
     };
-    let seeded = crate::context::get()
-        .seed_users
-        .iter()
-        .find(|user| user.email == username || user.sub == username)
-        .cloned();
-    let user = match seeded
+    let listed = crate::context::get()
+        .users
+        .users()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|user| user.email == username || user.sub == username);
+    let user = match listed
         .map(Ok)
         .unwrap_or_else(|| User::from_email(&username))
     {

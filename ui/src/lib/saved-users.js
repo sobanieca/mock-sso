@@ -1,7 +1,7 @@
 // Saves the users to the server (PUT /api/users) as they change: one call
 // at a time, always the latest list, and nothing when it did not change. A
-// call outlives the page that made it, so a sign-in that leaves the page
-// right after it still marks the last used user.
+// call outlives the page that made it, so a user added right before a
+// sign-in that leaves the page is still saved.
 
 export const savedUsers = (api, initial) => {
   let stored = JSON.stringify(initial)

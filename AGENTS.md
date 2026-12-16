@@ -21,7 +21,7 @@ Development tasks are cargo aliases defined in `.cargo/config.toml` (backed by t
 cargo mock-sso [args] # Run mock-sso from source (fast profile, no LTO)
 cargo verify          # fmt --check, clippy -D warnings and all tests
 cargo build-ui        # Build ui/ with imp into ui/dist (embedded by build.rs)
-cargo dev             # Build the UI and start mock-sso with a seeded user
+cargo dev             # Build the UI and start mock-sso on port 9090
 cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test.sh
 ```
 
@@ -45,7 +45,7 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
 ## Architecture
 
 `src/main.rs` parses the arguments (`src/args.rs`), loads or makes the signing key
-(`src/keys.rs`), sets the context (`src/context.rs`: base URL, port, key, seeded users) and serves.
+(`src/keys.rs`), sets the context (`src/context.rs`: base URL, port, key, users file) and serves.
 
 - `src/http/` - a small HTTP/1.1 server on `std::net`: one thread per connection, keep-alive,
   `Content-Length` and chunked request bodies, responses from memory
@@ -63,9 +63,9 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
 - `src/agent.rs` - agent mode (`--agent`): the answer in memory that every sign-in gets right
   away, its edits of the response, and the last sign-ins; `src/agent_commands.rs` - the
   `mock-sso user|error|cancel|response|status|reset` commands, a client of `/api/agent`
-- `src/users.rs` - a user, its claims and SAML attributes, and seed files
-- `src/saved_users.rs` - the users of the login page in `~/.mock-sso/users/<port>.json`, served by
-  `GET`/`PUT /api/users`, when no `--users` file is given
+- `src/users.rs` - a user, its claims and SAML attributes
+- `src/user_list.rs` - the users of the login page in one file (`--users`, else
+  `~/.mock-sso/users/<port>.json`), served by `GET`/`PUT /api/users`, read only with `--lock`
 - `src/keys.rs`, `src/der.rs`, `src/certificate.rs` - the RSA key, PEM files, and the
   self-signed X.509 certificate of the key
 - `src/last_command.rs` - the options of the last start, reused by a start without options
@@ -107,9 +107,8 @@ answered right away with the answer set through `/api/agent`.
   only for what the library does not cover (the keyboard user picker)
 - **Files**: Keep each component in a separate file, with a `*.skill.md` sidecar next to it
 - **Style**: Follow `imp fmt` (single quotes, no semicolons)
-- **Users**: the server keeps them in `~/.mock-sso/users/<port>.json` (`savedUsers` of `/api/info`,
-  saved with `PUT /api/users`); with a `--users` file they live in localStorage
-  (`imp.state.mocksso.users`). See `adr/users-in-a-file-of-the-port.md`
+- **Users**: the server keeps them in one file (`users` of `/api/info`, saved with
+  `PUT /api/users`, refused with `--lock`). See `adr/users-in-one-file.md`
 
 ## Testing
 

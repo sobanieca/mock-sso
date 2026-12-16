@@ -11,16 +11,16 @@ import {
   removeUser,
   saveUser,
   sortUsers,
-  toSeedFile,
+  toUsersFile,
 } from '../lib/users.js'
 import { canCopy } from '../lib/clipboard.js'
 import { downloadText } from '../lib/download.js'
 import { userDialog } from './user-dialog.js'
 
-const whereUsersLive = (info) =>
-  info?.savedUsers
-    ? `mock-sso keeps the users in ${info.savedUsers.file}: every browser, private window and tunnel of port ${info.port} sees this list, also after a restart.`
-    : `The users live in this browser, for ${location.origin}, because mock-sso was started with --users. Every port and every tunnel has its own list.`
+const whereUsersLive = ({ file, locked }) =>
+  locked
+    ? `mock-sso reads the users from ${file}. They are locked: mock-sso was started with --lock.`
+    : `mock-sso keeps the users in ${file}: every browser, private window and tunnel sees this list, also after a restart.`
 
 const describe = (user) => {
   const count = user.attributes.filter((attribute) => attribute.name.trim()).length
@@ -32,7 +32,7 @@ export const usersScreen = component('mock-sso-users-screen', {
   styles: ':host { display: block; max-inline-size: 60rem; }',
   setup: (self) => {
     const users = useState(self, 'mocksso.users')
-    const info = useState(self, 'mocksso.info')
+    const { locked, ...stored } = useState(self, 'mocksso.info').get().users
     const open = initState(self, 'mocksso.users.dialogOpen', false)
     const editing = initState(self, 'mocksso.users.editing', null)
     const edit = (user) => {
@@ -40,8 +40,8 @@ export const usersScreen = component('mock-sso-users-screen', {
       open.set(true)
     }
     const items = computed([users], (all) => {
-      const recent = lastUsed(all)
-      return sortUsers(all).map((user) => ({
+      const recent = lastUsed(all, stored.lastUsed)
+      return sortUsers(all, stored.lastUsed).map((user) => ({
         id: user.id,
         title: displayName(user),
         description: describe(user),
@@ -54,6 +54,28 @@ export const usersScreen = component('mock-sso-users-screen', {
       const user = find(id)
       if (user && confirm(`Remove ${displayName(user)}?`)) users.set((all) => removeUser(all, id))
     }
+    const editButtons = (item) =>
+      flex(
+        { joined: true },
+        button(
+          {
+            size: 'sm',
+            square: true,
+            label: `Edit ${item.title}`,
+            events: { click: () => edit(find(item.id)) },
+          },
+          icon(luPencil, { size: 'sm' }),
+        ),
+        button(
+          {
+            size: 'sm',
+            square: true,
+            label: `Remove ${item.title}`,
+            events: { click: () => remove(item.id) },
+          },
+          icon(luTrash2, { size: 'sm' }),
+        ),
+      )
     return stack(
       { gap: 5 },
       stack(
@@ -66,7 +88,7 @@ export const usersScreen = component('mock-sso-users-screen', {
             canCopy()
               && copyButton(
                 {
-                  value: computed([users], toSeedFile),
+                  value: computed([users], toUsersFile),
                   variant: 'ghost',
                   label: 'Copy the users as a --users file',
                 },
@@ -77,20 +99,22 @@ export const usersScreen = component('mock-sso-users-screen', {
                 variant: 'ghost',
                 label: 'Download the users as a --users file',
                 events: {
-                  click: () => downloadText('mock-sso-users.json', toSeedFile(users.get())),
+                  click: () => downloadText('mock-sso-users.json', toUsersFile(users.get())),
                 },
               },
               icon(luDownload, { size: 'sm' }),
               'Download',
             ),
-            button(
-              { variant: 'primary', events: { click: () => edit(emptyUser()) } },
-              icon(luUserPlus, { size: 'sm' }),
-              'Add user',
-            ),
+            locked
+              ? null
+              : button(
+                  { variant: 'primary', events: { click: () => edit(emptyUser()) } },
+                  icon(luUserPlus, { size: 'sm' }),
+                  'Add user',
+                ),
           ),
         ),
-        text({ tone: 'secondary' }, whereUsersLive(info.get())),
+        text({ tone: 'secondary' }, whereUsersLive({ locked, ...stored })),
       ),
       list({
         label: 'Users',
@@ -98,31 +122,13 @@ export const usersScreen = component('mock-sso-users-screen', {
         empty: {
           icon: luUsers,
           title: 'No users yet',
-          description: 'Add the users you want to sign in as.',
+          description: locked
+            ? `There are none in ${stored.file}.`
+            : 'Add the users you want to sign in as.',
         },
-        actions: (item) =>
-          flex(
-            { joined: true },
-            button(
-              {
-                size: 'sm',
-                square: true,
-                label: `Edit ${item.title}`,
-                events: { click: () => edit(find(item.id)) },
-              },
-              icon(luPencil, { size: 'sm' }),
-            ),
-            button(
-              {
-                size: 'sm',
-                square: true,
-                label: `Remove ${item.title}`,
-                events: { click: () => remove(item.id) },
-              },
-              icon(luTrash2, { size: 'sm' }),
-            ),
-          ),
-        events: { select: (event) => edit(find(event.detail.id)) },
+        ...(locked
+          ? {}
+          : { actions: editButtons, events: { select: (event) => edit(find(event.detail.id)) } }),
       }),
       userDialog({ open, editing, onSave: (user) => users.set((all) => saveUser(all, user)) }),
     )

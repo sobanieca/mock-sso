@@ -1,5 +1,5 @@
 import { component, delay } from 'imp'
-import { div } from 'imp/html'
+import { div, span } from 'imp/html'
 import { HttpError, useHttpClient } from 'imp/http'
 import { luTriangleAlert, luUserPlus } from 'imp/icons'
 import { computed, initState, useState } from 'imp/state'
@@ -10,15 +10,7 @@ import { checkbox } from 'imp/std/inputs'
 import { flex, stack } from 'imp/std/layout'
 import { app } from '../app-map.js'
 import { deliver } from '../lib/delivery.js'
-import {
-  emptyUser,
-  hintedUser,
-  lastUsed,
-  markUsed,
-  saveUser,
-  sortUsers,
-  toPayload,
-} from '../lib/users.js'
+import { emptyUser, hintedUser, lastUsed, saveUser, sortUsers, toPayload } from '../lib/users.js'
 import { userDialog } from '../users/user-dialog.js'
 import { errorDialog } from './error-dialog.js'
 import { responseEditor } from './response-editor.js'
@@ -42,10 +34,12 @@ const touchOnly = () => matchMedia('(hover: none)').matches
 
 const footerButtonSize = () => (matchMedia('(max-width: 26rem)').matches ? 'sm' : 'md')
 
-const hints = () =>
+const hints = (locked) =>
   text(
     { tone: 'secondary', size: 'sm', align: 'center' },
-    '↑↓ move · Enter sign in · 1–9 pick · E edit · N new · X error · R edit response · Esc cancel',
+    locked
+      ? '↑↓ move · Enter sign in · 1–9 pick · X error · R edit response · Esc cancel'
+      : '↑↓ move · Enter sign in · 1–9 pick · E edit · N new · X error · R edit response · Esc cancel',
   )
 
 export const loginScreen = component('mock-sso-login-screen', {
@@ -62,6 +56,7 @@ export const loginScreen = component('mock-sso-login-screen', {
   setup: async (self, requestId) => {
     const api = useHttpClient(self, 'mocksso.api')
     const users = useState(self, 'mocksso.users')
+    const { locked, file, lastUsed: lastEmail } = useState(self, 'mocksso.info').get().users
     const open = initState(self, 'mocksso.login.dialogOpen', false)
     const editing = initState(self, 'mocksso.login.editing', null)
     const busy = initState(self, 'mocksso.login.busy', false)
@@ -82,8 +77,8 @@ export const loginScreen = component('mock-sso-login-screen', {
       return frame(loader({ label: 'Loading' }))
     }
 
-    const sorted = computed([users], sortUsers)
-    const recent = lastUsed(users.get())
+    const sorted = computed([users], (all) => sortUsers(all, lastEmail))
+    const recent = lastUsed(users.get(), lastEmail)
     const first = hintedUser(users.get(), login.loginHint) ?? recent ?? sorted.get()[0]
     const active = initState(self, 'mocksso.login.active', first?.id ?? null)
 
@@ -104,10 +99,7 @@ export const loginScreen = component('mock-sso-login-screen', {
     }
     const send = async (response) =>
       deliver(await api.post(loginUrl, { body: { response }, silent: true }))
-    const pick = (user) => {
-      users.set((all) => markUsed(all, user.id))
-      finish({ user: toPayload(user) })
-    }
+    const pick = (user) => finish({ user: toPayload(user) })
     const cancel = () => finish({ cancel: true })
     const edit = (user) => {
       editing.set(user)
@@ -118,8 +110,8 @@ export const loginScreen = component('mock-sso-login-screen', {
       active,
       lastUsedId: recent?.id,
       onPick: pick,
-      onEdit: edit,
-      onNew: () => edit(emptyUser()),
+      onEdit: locked ? null : edit,
+      onNew: locked ? null : () => edit(emptyUser()),
       onCancel: cancel,
       onError: () => errorOpen.set(true),
       onToggleEditResponse: () => editResponse.set((on) => !on),
@@ -162,15 +154,17 @@ export const loginScreen = component('mock-sso-login-screen', {
               ),
               footer: flex(
                 { horizontalAlign: 'justify', verticalAlign: 'center', wrap: true, gap: 1 },
-                button(
-                  {
-                    variant: 'ghost',
-                    size: footerButtonSize(),
-                    events: { click: () => edit(emptyUser()) },
-                  },
-                  icon(luUserPlus, { size: 'sm' }),
-                  'New user',
-                ),
+                locked
+                  ? span()
+                  : button(
+                      {
+                        variant: 'ghost',
+                        size: footerButtonSize(),
+                        events: { click: () => edit(emptyUser()) },
+                      },
+                      icon(luUserPlus, { size: 'sm' }),
+                      'New user',
+                    ),
                 flex(
                   { gap: 1 },
                   button(
@@ -202,7 +196,9 @@ export const loginScreen = component('mock-sso-login-screen', {
                   ? null
                   : text(
                       { tone: 'secondary', align: 'center' },
-                      'No users in this browser yet. Add one with New user, or press N.',
+                      locked
+                        ? `No users in ${file}.`
+                        : 'No users yet. Add one with New user, or press N.',
                     ),
               ),
               checkbox({
@@ -212,7 +208,7 @@ export const loginScreen = component('mock-sso-login-screen', {
               }),
             ),
           ),
-          touchOnly() ? null : hints(),
+          touchOnly() ? null : hints(locked),
           userDialog({
             open,
             editing,

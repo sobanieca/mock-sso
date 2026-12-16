@@ -6,8 +6,10 @@ pub const DEFAULT_PORT: u16 = 9090;
 pub struct Options {
     pub port: u16,
     pub tunnel: Option<String>,
-    pub users_files: Vec<String>,
-    pub users: Vec<String>,
+    /// The file of the users, else `~/.mock-sso/users/<port>.json`.
+    pub users_file: Option<String>,
+    /// The users cannot be added, edited or removed.
+    pub lock: bool,
     /// Sign-ins answer right away with the answer set by the agent commands,
     /// with no login page. Not kept with the options of the last start.
     pub agent: bool,
@@ -63,8 +65,8 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
         port: DEFAULT_PORT,
         tunnel: None,
-        users_files: Vec::new(),
-        users: Vec::new(),
+        users_file: None,
+        lock: false,
         agent: false,
     };
     let mut tunnel = None;
@@ -80,9 +82,12 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         } else if let Some(value) = take_value(args, &mut index, "--tunnel", Some("-t")) {
             tunnel = Some(value?);
         } else if let Some(value) = take_value(args, &mut index, "--users", None) {
-            options.users_files.push(value?);
-        } else if let Some(value) = take_value(args, &mut index, "--user", Some("-u")) {
-            options.users.push(value?);
+            if options.users_file.is_some() {
+                return Err("--users can be given once".to_string());
+            }
+            options.users_file = Some(value?);
+        } else if args[index] == "--lock" {
+            options.lock = true;
         } else if args[index] == "--agent" {
             options.agent = true;
         } else {
@@ -118,14 +123,15 @@ mod tests {
             "--tunnel=https://abc.example.com/",
             "--users",
             "u.json",
-            "-u",
-            "ada@x.io",
+            "--lock",
         ]))
         .unwrap();
         assert_eq!(options.port, 3000);
         assert_eq!(options.tunnel.as_deref(), Some("https://abc.example.com"));
-        assert_eq!(options.users_files, ["u.json"]);
-        assert_eq!(options.users, ["ada@x.io"]);
+        assert_eq!(options.users_file.as_deref(), Some("u.json"));
+        assert!(options.lock);
+        assert!(!parse(&args(&[])).unwrap().lock);
+        assert!(parse(&args(&["--users", "a.json", "--users", "b.json"])).is_err());
         assert!(!options.agent);
         assert!(parse(&args(&["--agent"])).unwrap().agent);
         assert!(parse(&args(&["--port", "x"])).is_err());
@@ -143,5 +149,6 @@ mod tests {
         assert!(parse(&args(&["--tunnel", "ftp://abc.example.com"])).is_err());
         assert!(parse(&args(&["--tunnel", "abc.example.com?x=1"])).is_err());
         assert!(parse(&args(&["--nope"])).is_err());
+        assert!(parse(&args(&["-u", "ada@x.io"])).is_err());
     }
 }

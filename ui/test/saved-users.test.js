@@ -22,17 +22,17 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 test('sends nothing when the list did not change', async () => {
   const api = fakeApi()
-  const save = savedUsers(api, { users: [], seededEmails: [] })
-  await save({ users: [], seededEmails: [] })
+  const save = savedUsers(api, { users: [] })
+  await save({ users: [] })
   expect(api.sent).toEqual([])
 })
 
 test('sends one list at a time, and then only the latest', async () => {
   const api = fakeApi()
-  const save = savedUsers(api, { users: [], seededEmails: [] })
-  const ada = { users: [{ email: 'ada@example.com' }], seededEmails: [] }
-  const alan = { users: [{ email: 'alan@example.com' }], seededEmails: [] }
-  const grace = { users: [{ email: 'grace@example.com' }], seededEmails: [] }
+  const save = savedUsers(api, { users: [] })
+  const ada = { users: [{ email: 'ada@example.com' }] }
+  const alan = { users: [{ email: 'alan@example.com' }] }
+  const grace = { users: [{ email: 'grace@example.com' }] }
   const done = save(ada)
   save(alan)
   save(grace)
@@ -55,8 +55,8 @@ test('tries again on the next change after a failure', async () => {
       if (fail) throw new Error('offline')
     },
   }
-  const save = savedUsers(api, { users: [], seededEmails: [] })
-  const ada = { users: [{ email: 'ada@example.com' }], seededEmails: [] }
+  const save = savedUsers(api, { users: [] })
+  const ada = { users: [{ email: 'ada@example.com' }] }
   await save(ada)
   fail = false
   await save(ada)

@@ -1,6 +1,5 @@
-//! `GET /api/info`: everything the setup page shows, the seeded users, and
-//! the saved users (`null` when they live in the browser or in agent mode),
-//! and whether mock-sso runs in agent mode.
+//! `GET /api/info`: everything the setup page shows, the users of the login
+//! page (as `GET /api/users`), and whether mock-sso runs in agent mode.
 
 use crate::http::{Request, Response};
 use crate::json::Value;
@@ -38,11 +37,10 @@ pub fn handle(_request: &Request) -> Response {
         "sha1" => fingerprint(&Sha1::digest(&keys.certificate)),
         "nameIdFormats" => Value::from(saml::NAME_ID_FORMATS.to_vec()),
     };
-    let seed_users: Vec<Value> = context
-        .seed_users
-        .iter()
-        .map(|user| user.to_json())
-        .collect();
+    let users = match context.users.to_json() {
+        Ok(users) => users,
+        Err(message) => return super::json_error(500, message),
+    };
     Response::json(
         200,
         object! {
@@ -53,11 +51,7 @@ pub fn handle(_request: &Request) -> Response {
             "agent" => crate::agent::enabled(),
             "oidc" => Value::Object(oidc),
             "saml" => Value::Object(saml),
-            "seedUsers" => Value::Array(seed_users),
-            "savedUsers" => context
-                .saved_users
-                .as_ref()
-                .map_or(Value::Null, super::users::info),
+            "users" => Value::Object(users),
         },
     )
     .header("Cache-Control", "no-store")

@@ -292,7 +292,7 @@
         </div>
         <div class="point">
           <h3>Users you pick</h3>
-          <p>Keep users with any attributes, one list per port, saved by mock-sso: a private window, another browser or a tunnel sees the same list. The last used one comes first. Jane Doe and John Doe of acme.com are there from the start; seed more with <code>--users users.json</code>.</p>
+          <p>Keep users with any attributes in one file, one list per port: a private window, another browser or a tunnel sees the same list. The last used one comes first. Jane Doe and John Doe of acme.com are there from the start; or keep your own in <code>--users users.json</code>, and lock them with <code>--lock</code>.</p>
         </div>
         <div class="point">
           <h3>Keyboard first</h3>
@@ -369,12 +369,12 @@ mock-sso status</code></pre>
         </div>
         <p>A single binary for Linux and macOS (x64 and arm64), no runtime needed. Update with <code>mock-sso update</code>.</p>
         <p>It installs to <code>~/.mock-sso/bin</code>, with no <code>sudo</code> needed, and asks to add that folder to your <code>PATH</code>. Set <code>MOCK_SSO_NO_MODIFY_PATH=1</code> to leave your shell's startup file unchanged, or install to another folder with <code>INSTALL_DIR</code>.</p>
-        <p>Or keep a project's users in its own file, which the browser then keeps:</p>
+        <p>Or keep a project's users in its own file, written when you change them on the page, or read only with <code>--lock</code>:</p>
         <pre class="example"><code>[
   { "email": "ada@example.com", "name": "Ada Lovelace",
     "attributes": { "groups": ["admins"], "department": "R&amp;D" } }
 ]</code></pre>
-        <pre class="example"><code>mock-sso --users users.json --user alan@example.com</code></pre>
+        <pre class="example"><code>mock-sso --users users.json --lock</code></pre>
       </section>
 
       <footer>

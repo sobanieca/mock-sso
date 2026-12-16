@@ -1,9 +1,7 @@
 //! A user that signs in, and the claims and attributes made from it.
 //!
-//! The users live in the browser (`localStorage`). The login page sends the
-//! picked user with the sign-in, so the server keeps no user list. Users seeded
-//! with `--users` or `--user`, and the default users, are handed to the page,
-//! which adds them once.
+//! The login page sends the picked user with the sign-in: the list of the
+//! page (`src/user_list.rs`) is not read to sign in.
 //! An attribute of the same name as a standard claim replaces it.
 
 use crate::json::{self, Object, Value};
@@ -124,43 +122,6 @@ fn split_name(name: &str) -> (String, String) {
         Some((given, family)) => (given.trim().to_string(), family.trim().to_string()),
         None => (name.trim().to_string(), String::new()),
     }
-}
-
-/// The users every instance seeds, before the ones of `--users` and `--user`.
-pub fn default_users() -> Vec<User> {
-    [
-        ("jane.doe@acme.com", "Jane Doe"),
-        ("john.doe@acme.com", "John Doe"),
-    ]
-    .into_iter()
-    .map(|(email, name)| User {
-        sub: email.to_string(),
-        email: email.to_string(),
-        name: name.to_string(),
-        attributes: Object::new(),
-    })
-    .collect()
-}
-
-/// Reads a seed file: a JSON array of users, or `{ "users": [...] }`.
-pub fn read_seed_file(path: &str) -> Result<Vec<User>, String> {
-    let text = std::fs::read_to_string(path).map_err(|err| format!("{path}: {err}"))?;
-    let value = json::parse(&text).map_err(|err| format!("{path}: {err}"))?;
-    let items = match value {
-        Value::Array(items) => items,
-        Value::Object(object) => match object.get("users") {
-            Some(Value::Array(items)) => items.clone(),
-            _ => return Err(format!("{path}: expected an array of users")),
-        },
-        _ => return Err(format!("{path}: expected an array of users")),
-    };
-    items
-        .iter()
-        .enumerate()
-        .map(|(index, item)| {
-            User::from_json(item).map_err(|err| format!("{path}: user {}: {err}", index + 1))
-        })
-        .collect()
 }
 
 #[cfg(test)]

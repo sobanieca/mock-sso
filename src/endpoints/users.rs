@@ -1,51 +1,32 @@
-//! `GET /api/users` and `PUT /api/users`: the users the server keeps for the
-//! login page (see `src/saved_users.rs`). A start with `--users` keeps none:
-//! the list then lives in the browser.
+//! `GET /api/users` and `PUT /api/users`: the users of the login page, kept
+//! in one file (see `src/user_list.rs`). `PUT` sends the whole list,
+//! `{ users }`, and is refused when mock-sso was started with `--lock`.
 
 use super::json_error;
 use crate::context;
 use crate::http::{Request, Response};
 use crate::json::Value;
-use crate::saved_users::{SavedUsers, WriteError};
-
-fn saved_users() -> Result<&'static SavedUsers, Response> {
-    context::get()
-        .saved_users
-        .as_ref()
-        .ok_or_else(|| match crate::agent::enabled() {
-            true => json_error(404, "mock-sso runs in agent mode: it keeps no users"),
-            false => json_error(
-                404,
-                "mock-sso was started with --users: the users live in the browser",
-            ),
-        })
-}
+use crate::user_list::WriteError;
 
 pub fn get(_request: &Request) -> Response {
-    match saved_users() {
-        Ok(saved) => Response::json(200, saved.read()).header("Cache-Control", "no-store"),
-        Err(response) => response,
+    match context::get().users.to_json() {
+        Ok(list) => Response::json(200, list).header("Cache-Control", "no-store"),
+        Err(message) => json_error(500, message),
     }
 }
 
 pub fn put(request: &Request) -> Response {
-    let saved = match saved_users() {
-        Ok(saved) => saved,
-        Err(response) => return response,
-    };
     let list = match request.json() {
-        Ok(list) => list,
+        Ok(body) => body.get("users").cloned().unwrap_or(Value::Null),
         Err(err) => return json_error(400, format!("Invalid JSON: {err}")),
     };
-    match saved.write(&list) {
+    match context::get().users.write(&list) {
         Ok(()) => Response::json(200, crate::object! { "ok" => true }),
         Err(WriteError::Invalid(message)) => json_error(400, message),
+        Err(WriteError::Locked) => json_error(
+            403,
+            "The users are locked: mock-sso was started with --lock",
+        ),
         Err(WriteError::Io(message)) => json_error(500, message),
     }
-}
-
-pub fn info(saved: &SavedUsers) -> Value {
-    let mut list = saved.read();
-    list.insert("file", saved.path().display().to_string());
-    Value::Object(list)
 }

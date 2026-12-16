@@ -73,8 +73,8 @@ mock-sso update           Update mock-sso to the latest version
   -p, --port <port>       Port to listen on (default 9090)
   -t, --tunnel <url>      The public address of a tunnel to this port
                           (--tunnel "" for none)
-      --users <file>      Seed users from a JSON file (can repeat)
-  -u, --user <email>      Seed one user by email (can repeat)
+      --users <file>      Keep the users in this JSON file
+      --lock              The users cannot be added, edited or removed
       --agent             Agent mode: no login page, sign-ins answered right away
 
 mock-sso user <email> [--name <name>] [--sub <sub>] [--attr <name>=<value>]...
@@ -141,12 +141,12 @@ tunnelr forwards TCP, so a tunnelr address is `http://`.
 
 ### Users
 
-The login page lists the users mock-sso keeps in `~/.mock-sso/users/<port>.json`: every browser,
-private window and tunnel address of a port sees the same list, also after a restart. Started with
-`--users <file>`, mock-sso keeps no file and the users live in the browser (localStorage), one list
-per address: each port and each tunnel. The last used user comes first. Every list starts with two
-default users, Jane Doe (`jane.doe@acme.com`) and John Doe (`john.doe@acme.com`), with the standard
-claims only.
+The login page lists the users mock-sso keeps in one file: `~/.mock-sso/users/<port>.json`, or the
+file given with `--users <file>`. Every browser, private window and tunnel address sees the same
+list, also after a restart. The file of a port starts with two users, Jane Doe
+(`jane.doe@acme.com`) and John Doe (`john.doe@acme.com`), with the standard claims only; a
+`--users` file is the whole list. The user of the last sign-in comes first, then the order of the
+file. With `--lock`, users cannot be added, edited or removed.
 
 | Key          | On the login page            |
 | ------------ | ---------------------------- |
@@ -161,7 +161,7 @@ claims only.
 
 A user has an email, a name, a subject (`sub`, the email by default) and attributes. Attributes
 become OIDC claims and SAML attributes; a JSON array value gives several SAML values. To share a
-list, seed it from a file (the Users page copies its list in this format):
+list, keep it in a file of the project (the Users page copies its list in this format):
 
 ```json
 [
@@ -171,10 +171,9 @@ list, seed it from a file (the Users page copies its list in this format):
 ```
 
 ```bash
-mock-sso --users users.json --user alan@example.com
+mock-sso --users users.json          # changes on the page are written to users.json
+mock-sso --users users.json --lock   # the list stays as the file has it
 ```
-
-A seeded user is added to the list of a browser once, so a user you remove stays removed.
 
 ### What is supported
 
@@ -228,8 +227,8 @@ scripts/smoke-test.sh https://sso.example.com
 `mock-sso --agent` shows no login page and no setup page. Every sign-in (`/oidc/authorize`,
 `/saml/sso`, `/saml/idp-initiated`) is answered right away with the answer that is set, so a
 person asks their coding agent for a user, an error or a broken response and never deals with the
-user interface. The answer lives in memory: each start begins with the first user of `--users` or
-`--user`, else Jane Doe. `--agent` is never kept with the options of the last start, so a plain
+user interface. The answer lives in memory: each start begins with the first user of the users
+file. `--agent` is never kept with the options of the last start, so a plain
 `mock-sso` shows the login page again; `mock-sso --agent` alone starts agent mode with the other
 options of the last start, such as the tunnel.
 
@@ -245,8 +244,7 @@ mock-sso status                                    # the answer and the last sig
 mock-sso reset
 ```
 
-`mock-sso user <email>` starts from a seeded user of that email (`--users`, `--user`, the default
-users). `mock-sso response` edits the response of the user or the error that is set: a JSON merge
+`mock-sso user <email>` starts from the user of that email in the users file. `mock-sso response` edits the response of the user or the error that is set: a JSON merge
 patch (RFC 7386, `null` removes a key) on the draft that the login page edits (`{ params, token }` for OIDC, `{ xml,
 signAssertion, signResponse, action, relayState }` for SAML), and `--replace` changes text of the
 SAML XML in its canonical form, before mock-sso signs it. Each call replaces the edits; a new user
@@ -271,7 +269,7 @@ line to keep your own changes.
 ```bash
 cargo build-ui        # build ui/ into ui/dist (embedded into the binary)
 cargo mock-sso        # run from source
-cargo dev             # build the UI and run with a seeded user
+cargo dev             # build the UI and run on port 9090
 cargo verify          # fmt, clippy and tests
 cargo smoke           # start mock-sso on a free port and run the smoke test
 ```

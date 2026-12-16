@@ -9,7 +9,7 @@ import { stack } from 'imp/std/layout'
 import { appLogo, shell, themeSelect } from 'imp/std/shell'
 import { app } from './app-map.js'
 import { savedUsers } from './lib/saved-users.js'
-import { mergeSeeds } from './lib/users.js'
+import { fromFile, toPayload } from './lib/users.js'
 import { loginScreen } from './login/login-screen.js'
 import { errorScreen } from './pages/error-screen.js'
 import { signedOutScreen } from './pages/signed-out-screen.js'
@@ -18,27 +18,19 @@ import { setupScreen } from './setup/setup-screen.js'
 import { usersScreen } from './users/users-screen.js'
 
 // The users of the login page, and the screens that use them. The server
-// keeps the list in a file (`savedUsers` of /api/info) unless it was started
-// with --users: then the list lives in the localStorage of this origin. The
-// users seeded with --users and --user are added to the list once.
+// keeps the list in one file (`users` of /api/info); every change is sent
+// with PUT /api/users, unless mock-sso was started with --lock.
 const userList = component('mock-sso-user-list', {
   loading: () => loader({ label: 'Loading' }),
   setup: async (self) => {
     const api = useHttpClient(self, 'mocksso.api')
     const loaded = await api.get('/api/info')
     useState(self, 'mocksso.info').set(loaded)
-    const saved = loaded.savedUsers
-    const persist = !saved
-    const users = initState(self, 'mocksso.users', saved?.users ?? [], { persist })
-    const seen = initState(self, 'mocksso.seededEmails', saved?.seededEmails ?? [], { persist })
-    const merged = mergeSeeds(users.get(), seen.get(), loaded.seedUsers)
-    users.set(merged.users)
-    seen.set(merged.seen)
-    if (saved) {
-      const save = savedUsers(api, { users: saved.users, seededEmails: saved.seededEmails })
-      const changed = () => save({ users: users.get(), seededEmails: seen.get() })
-      users.watch(self, changed)
-      seen.watch(self, changed)
+    const users = initState(self, 'mocksso.users', loaded.users.users.map(fromFile))
+    if (!loaded.users.locked) {
+      const list = () => ({ users: users.get().map(toPayload) })
+      const save = savedUsers(api, list())
+      users.watch(self, () => save(list()))
     }
     return screens()
   },

@@ -1,16 +1,14 @@
 import { expect, test } from 'imp/test'
 import {
   formatAttributeValue,
-  fromSeed,
+  fromFile,
   hintedUser,
   lastUsed,
-  markUsed,
-  mergeSeeds,
   newId,
   parseAttributeValue,
   sortUsers,
   toPayload,
-  toSeedFile,
+  toUsersFile,
 } from '../src/lib/users.js'
 
 const user = (email, name, extra = {}) => ({
@@ -19,7 +17,6 @@ const user = (email, name, extra = {}) => ({
   name,
   sub: '',
   attributes: [],
-  lastUsedAt: null,
   ...extra,
 })
 
@@ -32,19 +29,19 @@ test('keeps JSON arrays and objects, and text as text', () => {
   expect(formatAttributeValue('a')).toEqual('a')
 })
 
-test('turns a seed into a user and back', () => {
-  const seeded = fromSeed({
+test('turns a user of the file into a user of the list and back', () => {
+  const listed = fromFile({
     email: 'ada@example.com',
     name: 'Ada',
     sub: 'ada@example.com',
     attributes: { groups: ['admins'], level: 3 },
   })
-  expect(seeded.sub).toEqual('')
-  expect(seeded.attributes).toEqual([
+  expect(listed.sub).toEqual('')
+  expect(listed.attributes).toEqual([
     { name: 'groups', value: '["admins"]' },
     { name: 'level', value: '3' },
   ])
-  expect(toPayload(seeded)).toEqual({
+  expect(toPayload(listed)).toEqual({
     email: 'ada@example.com',
     name: 'Ada',
     sub: undefined,
@@ -53,27 +50,18 @@ test('turns a seed into a user and back', () => {
   expect(newId()).not.toEqual(newId())
 })
 
-test('adds every seeded user once', () => {
-  const seeds = [{ email: 'ada@example.com' }, { email: 'alan@example.com' }]
-  const first = mergeSeeds([user('alan@example.com', 'Alan')], [], seeds)
-  expect(first.users.map((item) => item.email)).toEqual(['alan@example.com', 'ada@example.com'])
-  expect(first.seen).toEqual(['ada@example.com', 'alan@example.com'])
-  const afterRemoval = mergeSeeds([], first.seen, seeds)
-  expect(afterRemoval.users).toEqual([])
-})
-
-test('puts the last used user first', () => {
+test('puts the last used user first, then the order of the file', () => {
   const users = [user('b@x.io', 'Bea'), user('a@x.io', 'Ann'), user('c@x.io', 'Cy')]
-  expect(sortUsers(users).map((item) => item.name)).toEqual(['Ann', 'Bea', 'Cy'])
-  const used = markUsed(users, 'c@x.io', 10)
-  expect(sortUsers(used).map((item) => item.name)).toEqual(['Cy', 'Ann', 'Bea'])
-  expect(lastUsed(used).email).toEqual('c@x.io')
-  expect(lastUsed(users)).toEqual(null)
+  expect(sortUsers(users, null).map((item) => item.name)).toEqual(['Bea', 'Ann', 'Cy'])
+  expect(sortUsers(users, 'C@x.io').map((item) => item.name)).toEqual(['Cy', 'Bea', 'Ann'])
+  expect(lastUsed(users, 'c@x.io').email).toEqual('c@x.io')
+  expect(lastUsed(users, 'gone@x.io')).toEqual(null)
+  expect(lastUsed(users, null)).toEqual(null)
 })
 
 test('writes a --users file', () => {
-  const file = JSON.parse(toSeedFile([user('a@x.io', 'Ann', { sub: 'ann' })]))
-  expect(file).toEqual([{ email: 'a@x.io', name: 'Ann', sub: 'ann', attributes: {} }])
+  const file = JSON.parse(toUsersFile([user('a@x.io', 'Ann', { sub: 'ann' })]))
+  expect(file).toEqual([{ email: 'a@x.io', name: 'Ann', sub: 'ann' }])
 })
 
 test('finds the user of a login hint by email or sub', () => {
