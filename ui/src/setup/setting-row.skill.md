@@ -8,4 +8,4 @@ settingRow({ label: 'Issuer', value: info.oidc.issuer, help: 'Most libraries nee
 | ------- | ------ | ------------------------------------------------------------------ |
 | `label` | string | the visible label, and the copy button names itself `Copy <label>` |
 | `value` | string | the text shown and copied                                          |
-| `help`  | string | optional hint under the row, so the button lines up with the input |
+| `help`  | string | optional hint under the field                                      |

@@ -10,6 +10,8 @@
 - `--lock`: the users cannot be added, edited or removed.
 - The user of the last sign-in is kept in memory and comes first, then the order of the file.
 - Removed `-u`/`--user <email>`: put the user in the users file.
+- The copy buttons of the setup page line up with their fields: the user interface is built with
+  imp 0.1.16, whose read-only text fields take a joined copy button.
 
 ## 0.1.5
 
