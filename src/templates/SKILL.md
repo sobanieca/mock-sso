@@ -20,6 +20,7 @@ mock-sso -p 9191                           # another port
 mock-sso --users users.json --lock         # the users of a file, read only
 mock-sso -p 9090 --tunnel 1.2.3.4:30185   # behind a tunnelr tunnel (http)
 mock-sso -p 9090 --tunnel https://sso.example.com   # behind a tunnel that serves https
+mock-sso -p 9090 --tunnel https://sso.example.com --auth   # every URL starts with a secret
 ```
 
 Without options, `mock-sso` starts with the options of its last start
@@ -30,6 +31,12 @@ tunnel to the same port, then start mock-sso with its URL (an address without a 
 `1.2.3.4:30185`, is `http://`). mock-sso serves plain HTTP: for HTTPS, use a tunnel that serves
 HTTPS and pass its `https://` address. The setup page,
 `http://localhost:<port>/`, lists every value with a copy button.
+
+With `--auth` every URL starts with a secret (`<base>/<secret>/...`, kept in
+`~/.mock-sso/auth-secret`), and any request without it, `/api/info` included, is dropped with no
+answer: read the URLs mock-sso prints, or wait for `<base>/<secret>/api/info`. The setup page is
+`http://localhost:<port>/<secret>`; it sets a cookie for the other pages. The agent commands send
+the secret themselves.
 
 ## Agent mode
 
@@ -108,7 +115,8 @@ A typical loop: set the answer, ask the person to sign in (or drive the app your
 
 ## Configure an app
 
-The base URL is `http://localhost:<port>`, or the `--tunnel` URL.
+The base URL is `http://localhost:<port>`, or the `--tunnel` URL, followed by `/<secret>` with
+`--auth`.
 
 OpenID Connect:
 

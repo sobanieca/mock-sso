@@ -6,7 +6,8 @@ mod support;
 use rsa::PublicKey;
 use rsa::pkcs8::DecodePublicKey;
 use rsa::sha2::{Digest, Sha256};
-use std::io::Write;
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::Path;
 use support::{Server, base64, encode, get, json, param, run, temp_dir};
 
@@ -240,6 +241,95 @@ fn discovery_and_metadata_use_the_tunnel_url() {
     assert!(
         login.location().starts_with("/login?request="),
         "the login page stays on the address the browser used"
+    );
+}
+
+/// Whether the connection is closed with no answer to a request for `target`.
+fn unanswered(server: &Server, target: &str) -> bool {
+    let mut stream = TcpStream::connect(("127.0.0.1", server.port)).expect("connect");
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(30)))
+        .expect("timeout");
+    let request = format!("GET {target} HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    stream.write_all(request.as_bytes()).expect("write");
+    let mut raw = Vec::new();
+    let _ = stream.read_to_end(&mut raw);
+    raw.is_empty()
+}
+
+#[test]
+fn auth_answers_only_requests_with_the_secret() {
+    let home = temp_dir("auth");
+    let server = Server::start_in(&home, &["--auth", "--tunnel", "https://sso.example.dev"]);
+    let secret = server.auth_secret().expect("a secret is made");
+    assert_eq!(secret.len(), 32);
+    for target in [
+        "/",
+        "/api/info",
+        "/.well-known/openid-configuration",
+        "/login",
+        "/x/oidc/jwks",
+    ] {
+        assert!(unanswered(&server, target), "{target} is answered");
+    }
+
+    let base = format!("https://sso.example.dev/{secret}");
+    let discovery = server
+        .get(&format!("/{secret}/.well-known/openid-configuration"))
+        .json();
+    assert_eq!(get(&discovery, &["issuer"]), base);
+    assert_eq!(
+        get(&discovery, &["token_endpoint"]),
+        format!("{base}/oidc/token")
+    );
+    let metadata = server.get(&format!("/{secret}/saml/metadata")).text();
+    assert!(metadata.contains(&format!(r#"Location="{base}/saml/sso""#)));
+
+    let home_page = server.get(&format!("/{secret}"));
+    assert_eq!(home_page.location(), "/");
+    let cookie = home_page.header("set-cookie").expect("a cookie");
+    assert!(cookie.starts_with(&format!("mock-sso-auth={secret};")));
+    assert!(cookie.contains("HttpOnly") && cookie.contains("Secure"));
+    let with_cookie = [("Cookie", format!("mock-sso-auth={secret}"))];
+    let with_cookie: Vec<(&str, &str)> = with_cookie
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let info = server.request("GET", "/api/info", &with_cookie, b"").json();
+    assert_eq!(info.get("auth"), Some(&json::Value::Bool(true)));
+    assert_eq!(get(&info, &["baseUrl"]), base);
+
+    let login = server.get(&format!(
+        "/{secret}/oidc/authorize?client_id=a&redirect_uri=https://app.example.com/cb"
+    ));
+    assert!(login.location().starts_with("/login?request="));
+    assert!(login.header("set-cookie").is_some());
+    let id = param(login.location(), "request").expect("a request id");
+    assert!(unanswered(&server, &format!("/api/logins/{id}")));
+    let page = server.request("GET", &format!("/api/logins/{id}"), &with_cookie, b"");
+    assert_eq!(page.status, 200);
+
+    let restarted = Server::start_in(&home, &["--auth"]);
+    assert_eq!(
+        restarted.auth_secret(),
+        Some(secret.clone()),
+        "the secret is kept"
+    );
+    assert!(unanswered(&restarted, "/api/info"));
+    drop(restarted);
+    let agent = Server::start_in(&home, &["--auth", "--agent"]);
+    let status = run(&home, &["status", "-p", &agent.port.to_string()]);
+    assert!(
+        status.status.success(),
+        "the agent commands send the secret: {}",
+        String::from_utf8_lossy(&status.stderr)
+    );
+    drop(agent);
+    let plain = Server::start_in(&home, &[]);
+    assert_eq!(
+        plain.get("/api/info").status,
+        200,
+        "--auth is given to use it"
     );
 }
 

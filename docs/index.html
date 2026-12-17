@@ -319,6 +319,10 @@
           <p><code>mock-sso --agent</code> drops the login page: every sign-in comes back at once with the user, the error or the edited response your agent set with <code>mock-sso user</code>, <code>error</code>, <code>cancel</code> or <code>response</code>. <code>mock-sso status</code> shows what each sign-in got.</p>
         </div>
         <div class="point">
+          <h3>A secret URL for tunnels</h3>
+          <p>A public tunnel address is easy to guess. Start with <code>--auth</code> and every URL starts with a secret, <code>https://sso.example.com/&lt;secret&gt;</code>: a request without it gets no answer, the connection is just dropped.</p>
+        </div>
+        <div class="point">
           <h3>A skill for your agent</h3>
           <p><code>mock-sso skill --init</code> writes a skill for Claude Code, Codex and Cursor: how to configure an app, drive agent mode and finish a sign-in without a browser.</p>
         </div>
@@ -340,8 +344,8 @@
             <h3>Through a tunnel</h3>
             <ol>
               <li>Open a tunnel to the port with <a href="https://github.com/sobanieca/tunnelr">tunnelr</a>: <code>tunnelr my-vps:20185 -p 30185:9090</code></li>
-              <li>Start it with the public address: <code>mock-sso --tunnel 1.2.3.4:30185</code>, or behind a tunnel that serves HTTPS: <code>mock-sso --tunnel https://sso.example.com</code>. Next time a plain <code>mock-sso</code> starts it with the same options; <code>--tunnel ""</code> starts without them</li>
-              <li>Configure the app on the internet with that URL</li>
+              <li>Start it with the public address and a secret URL: <code>mock-sso --tunnel 1.2.3.4:30185 --auth</code>, or behind a tunnel that serves HTTPS: <code>mock-sso --tunnel https://sso.example.com --auth</code>. Every URL is then <code>&lt;tunnel&gt;/&lt;secret&gt;/…</code>, and anything else is dropped unanswered. Next time a plain <code>mock-sso</code> starts it with the same options; <code>--tunnel ""</code> starts without them</li>
+              <li>Configure the app on the internet with the issuer or metadata URL that mock-sso prints, secret included</li>
             </ol>
           </div>
           <div class="mode">
@@ -358,7 +362,7 @@ mock-sso user ada@example.com --name "Ada Lovelace" --attr groups=admins
 mock-sso error consent_required "Ask for consent again"
 mock-sso response '{"token":{"body":{"id_token":{"exp":0}}}}'
 mock-sso status</code></pre>
-        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Keep a tunnel up only while you test. mock-sso serves plain HTTP: when your app needs HTTPS, use a tunnel that serves HTTPS with a trusted certificate and pass its <code>https://</code> address. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
+        <p class="note">mock-sso has no passwords: anyone who reaches it can sign in as anyone. Behind a tunnel, start it with <code>--auth</code> so only URLs with the secret are answered, and keep the tunnel up only while you test. mock-sso serves plain HTTP: when your app needs HTTPS, use a tunnel that serves HTTPS with a trusted certificate and pass its <code>https://</code> address. The signing key is made on the first run and kept in <code>~/.mock-sso</code>, so apps keep trusting it across restarts and ports.</p>
       </section>
 
       <section class="install">

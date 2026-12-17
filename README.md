@@ -75,6 +75,7 @@ mock-sso update           Update mock-sso to the latest version
                           (--tunnel "" for none)
       --users <file>      Keep the users in this JSON file
       --lock              The users cannot be added, edited or removed
+      --auth              Answer only URLs that start with a secret, drop the rest
       --agent             Agent mode: no login page, sign-ins answered right away
 
 mock-sso user <email> [--name <name>] [--sub <sub>] [--attr <name>=<value>]...
@@ -120,7 +121,32 @@ mock-sso -p 9090 --tunnel 1.2.3.4:30185          # 1.2.3.4 is the address of the
 
 The issuer, the endpoints, the metadata and the entity ID then all use that URL. An address
 without a scheme, such as `--tunnel 1.2.3.4:30185`, is reached over `http://`. Anyone who reaches
-the tunnel can sign in as any user, so keep it open only while you test.
+the tunnel can sign in as any user, so keep it open only while you test, and protect it with
+`--auth`.
+
+### A secret URL (`--auth`)
+
+A tunnel address such as `https://my-vps.example.com` is public and easy to guess. With `--auth`,
+mock-sso answers only requests whose path starts with a secret, and closes every other connection
+without a word: whoever opens the tunnel address sees nothing.
+
+```bash
+mock-sso --tunnel https://my-vps.example.com --auth
+#   OIDC issuer     https://my-vps.example.com/3f9c0e…
+#   SAML metadata   https://my-vps.example.com/3f9c0e…/saml/metadata
+```
+
+The secret becomes part of the base URL, so the issuer, every endpoint, the metadata and the
+entity ID carry it and the app needs nothing else: discovery, the token endpoint and the JWKS that
+its server calls work as they are. Open the printed `http://localhost:<port>/<secret>` (or the
+tunnel one) for the setup page: it sets an HttpOnly cookie with the secret, so the pages and the
+login page, which live at paths without it, work in that browser. The agent commands send the
+secret themselves.
+
+The secret is 128 random bits, made on the first `--auth` start and kept in
+`~/.mock-sso/auth-secret`, so the URLs the app is configured with stay the same across restarts.
+Delete the file for a new one. A secret in a URL can still leak (logs of the app, the history of
+the browser): it hides mock-sso from strangers, it does not make it an identity provider to trust.
 
 mock-sso remembers the options of the last start in `~/.mock-sso/last-command.json`: a plain
 `mock-sso` starts with them again, tunnel included, and prints them. Options replace them all, and
@@ -220,6 +246,7 @@ It needs `curl`, `openssl` and `python3`.
 scripts/smoke-test.sh http://localhost:9090
 scripts/smoke-test.sh http://1.2.3.4:30185
 scripts/smoke-test.sh https://sso.example.com
+scripts/smoke-test.sh https://sso.example.com/<secret>   # with --auth
 ```
 
 ### Agent mode

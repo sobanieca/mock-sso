@@ -30,6 +30,9 @@ pub fn to_args(options: &Options) -> Vec<String> {
     if options.lock {
         args.push("--lock".to_string());
     }
+    if options.auth {
+        args.push("--auth".to_string());
+    }
     args
 }
 
@@ -92,7 +95,15 @@ mod tests {
 
     #[test]
     fn writes_the_options_in_full() {
-        let options = parse(&args(&["-t", "1.2.3.4:30185", "-p", "3000", "--lock"])).unwrap();
+        let options = parse(&args(&[
+            "-t",
+            "1.2.3.4:30185",
+            "-p",
+            "3000",
+            "--lock",
+            "--auth",
+        ]))
+        .unwrap();
         let written = to_args(&options);
         assert_eq!(
             written,
@@ -101,7 +112,8 @@ mod tests {
                 "3000",
                 "--tunnel",
                 "http://1.2.3.4:30185",
-                "--lock"
+                "--lock",
+                "--auth"
             ])
         );
         assert_eq!(parse(&written).unwrap(), options);

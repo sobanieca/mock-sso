@@ -43,6 +43,11 @@ Options:
       --users <file>        Keep the users in this JSON file instead of
                             ~/.mock-sso/users/<port>.json
       --lock                The users cannot be added, edited or removed
+      --auth                Answer only URLs that start with a secret:
+                            <base url>/<secret>/... Any other request is
+                            dropped with no answer, so a public tunnel
+                            address shows nothing. The secret is made once
+                            and kept in ~/.mock-sso/auth-secret
       --agent               Agent mode: no login page and no setup page.
                             Every sign-in is answered right away with the
                             answer set by the agent commands below, kept in
@@ -55,7 +60,10 @@ Options:
   -v, --version             Show the version
 
 Open http://localhost:<port> for the settings to paste into your app: the
-OIDC issuer and endpoints, the SAML metadata, SSO URL and certificate.
+OIDC issuer and endpoints, the SAML metadata, SSO URL and certificate. With
+--auth, open the URL it prints: http://localhost:<port>/<secret>. It sets a
+cookie with the secret, so the pages and the login page work without it in
+the path.
 
 Any client ID, client secret and redirect URI is accepted. mock-sso keeps the
 users in one file, ~/.mock-sso/users/<port>.json or the --users file, so

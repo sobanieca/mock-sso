@@ -9,6 +9,7 @@ const info = {
   baseUrl: base,
   port: 9090,
   tunnel: false,
+  auth: false,
   oidc: {
     issuer: base,
     discovery: `${base}/.well-known/openid-configuration`,

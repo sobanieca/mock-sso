@@ -48,6 +48,7 @@ pub fn handle(_request: &Request) -> Response {
             "baseUrl" => &context.base_url,
             "port" => u32::from(context.port),
             "tunnel" => context.tunnel,
+            "auth" => context.auth.is_some(),
             "agent" => crate::agent::enabled(),
             "oidc" => Value::Object(oidc),
             "saml" => Value::Object(saml),

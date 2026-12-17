@@ -11,7 +11,8 @@ const MAX_HEADER_COUNT: usize = 200;
 const WRITE_BUFFER_SIZE: usize = 64 * 1024;
 const MAX_BODY_LENGTH: u64 = 16 * 1024 * 1024;
 
-pub type Handler = fn(&Request) -> Response;
+/// The answer to a request, or `None` to close the connection without one.
+pub type Handler = fn(&mut Request) -> Option<Response>;
 
 /// Serves every connection on its own thread.
 pub fn serve(listener: TcpListener, handler: Handler) {
@@ -41,7 +42,7 @@ fn handle_connection(stream: TcpStream, handler: Handler) {
 
 fn serve_requests<S: Read + Write>(reader: &mut BufReader<S>, handler: Handler) {
     loop {
-        let request = match read_request(reader) {
+        let mut request = match read_request(reader) {
             Ok(request) => request,
             Err(ReadError::Closed) => return,
             Err(ReadError::Bad(status, message)) => {
@@ -52,8 +53,11 @@ fn serve_requests<S: Read + Write>(reader: &mut BufReader<S>, handler: Handler) 
         };
         let keep_alive = request.keep_alive();
         let is_head = request.method == "HEAD";
-        let response = std::panic::catch_unwind(AssertUnwindSafe(|| handler(&request)))
-            .unwrap_or_else(|_| Response::text(500, "Internal Server Error"));
+        let response = std::panic::catch_unwind(AssertUnwindSafe(|| handler(&mut request)))
+            .unwrap_or_else(|_| Some(Response::text(500, "Internal Server Error")));
+        let Some(response) = response else {
+            return;
+        };
         if write_response(reader.get_mut(), response, is_head, keep_alive).is_err() || !keep_alive {
             return;
         }
