@@ -137,3 +137,11 @@ test('downloads the users as a --users file', async ({ page, baseUrl }) => {
   expect(saved.name).toEqual('mock-sso-users.json')
   expect(JSON.parse(saved.text).map((user) => user.email)).toContain('ada.lovelace@example.com')
 })
+
+test('joins a copy button to each value of the setup page', async ({ page, baseUrl }) => {
+  await page.goto(baseUrl)
+  await page.waitForSelector('mock-sso-setting-row')
+  const rows = await page.$$('mock-sso-setting-row')
+  const copyButtons = await page.$$('mock-sso-setting-row >>> imp-copy-button')
+  expect([rows.length > 0, copyButtons.length]).toEqual([true, rows.length])
+})

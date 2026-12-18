@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- The setup page shows its copy buttons again: the user interface is built with imp 0.1.17 (the pin
+  had stayed on 0.1.6, which drops the `copy` option of text fields).
+
+## 0.1.7
+
+- `--auth`: mock-sso answers only requests whose path starts with a secret, `<base>/<secret>/...`,
+  and closes every other connection with no answer, so a public tunnel address shows nothing. The
+  issuer, the endpoints, the metadata and the entity ID carry the secret, so the app needs nothing
+  else. Opening `<base>/<secret>` sets an HttpOnly cookie that lets the browser reach the pages.
+  The secret is 128 random bits, made on the first `--auth` start and kept in
+  `~/.mock-sso/auth-secret`; delete the file for a new one. `--auth` is kept with the options of
+  the last start, and the agent commands send the secret themselves.
+
 ## 0.1.6
 
 - The users live in one file: `--users <file>` if given, else `~/.mock-sso/users/<port>.json`,
