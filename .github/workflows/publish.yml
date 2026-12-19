@@ -21,10 +21,6 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           curl -fsSL https://imp-ui.com/install.sh | INSTALL_DIR="$HOME/.local/bin" bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      # Ubuntu 23.10+ lets only a program with an AppArmor profile create the user namespaces of the
-      # Chrome sandbox, and the Chrome that imp test downloads has none. The runner is thrown away.
-      - name: Allow the Chrome sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Check the UI
         working-directory: ui
         run: imp fmt --check && imp lint && imp test --unit && imp test --e2e
