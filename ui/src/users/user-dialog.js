@@ -1,5 +1,5 @@
 import { component, delay } from 'imp'
-import { luPlus, luTrash2 } from 'imp/icons'
+import { luPlus, luTrash } from 'imp/icons'
 import { computed, useState } from 'imp/state'
 import { button, icon, text } from 'imp/std'
 import { form, textField } from 'imp/std/inputs'
@@ -54,7 +54,7 @@ const attributeRows = component('mock-sso-attribute-rows', {
                 label: `Remove attribute ${index + 1}`,
                 events: { click: () => remove(index) },
               },
-              icon(luTrash2, { size: 'sm' }),
+              icon(luTrash, { size: 'sm' }),
             ),
           ),
         ),

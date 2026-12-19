@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
-
-- The setup page shows its copy buttons again: the user interface is built with imp 0.1.17 (the pin
-  had stayed on 0.1.6, which drops the `copy` option of text fields).
-
 ## 0.1.7
 
+- The setup page shows its copy buttons again: the user interface is built with imp 0.1.18 (the pin
+  had stayed on 0.1.6, which drops the `copy` option of text fields).
 - `--auth`: mock-sso answers only requests whose path starts with a secret, `<base>/<secret>/...`,
   and closes every other connection with no answer, so a public tunnel address shows nothing. The
   issuer, the endpoints, the metadata and the entity ID carry the secret, so the app needs nothing

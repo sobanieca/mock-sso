@@ -1,5 +1,5 @@
 import { component } from 'imp'
-import { luDownload, luPencil, luTrash2, luUserPlus, luUsers } from 'imp/icons'
+import { luDownload, luPencil, luTrash, luUserPlus, luUsers } from 'imp/icons'
 import { computed, initState, useState } from 'imp/state'
 import { button, copyButton, heading, icon, text } from 'imp/std'
 import { list } from 'imp/std/data'
@@ -73,7 +73,7 @@ export const usersScreen = component('mock-sso-users-screen', {
             label: `Remove ${item.title}`,
             events: { click: () => remove(item.id) },
           },
-          icon(luTrash2, { size: 'sm' }),
+          icon(luTrash, { size: 'sm' }),
         ),
       )
     return stack(

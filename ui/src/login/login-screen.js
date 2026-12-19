@@ -1,7 +1,7 @@
 import { component, delay } from 'imp'
 import { div, span } from 'imp/html'
 import { HttpError, useHttpClient } from 'imp/http'
-import { luTriangleAlert, luUserPlus } from 'imp/icons'
+import { luTriangleExclamationPoint, luUserPlus } from 'imp/icons'
 import { computed, initState, useState } from 'imp/state'
 import { button, heading, icon, link, text } from 'imp/std'
 import { card, tag } from 'imp/std/display'
@@ -173,7 +173,7 @@ export const loginScreen = component('mock-sso-login-screen', {
                       size: footerButtonSize(),
                       events: { click: () => errorOpen.set(true) },
                     },
-                    icon(luTriangleAlert, { size: 'sm' }),
+                    icon(luTriangleExclamationPoint, { size: 'sm' }),
                     'Error',
                   ),
                   button(
