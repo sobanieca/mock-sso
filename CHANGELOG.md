@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+
+- The user interface is built with imp 0.1.20.
+
 ## 0.1.7
 
 - The setup page shows its copy buttons again: the user interface is built with imp 0.1.18 (the pin
