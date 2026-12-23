@@ -16,7 +16,7 @@ the SAML metadata URL, SSO URL and certificate, each with a copy button.
 
 ## Installation
 
-`mock-sso` is a single binary for Linux and macOS (x64 and arm64). No runtime is needed.
+`mock-sso` is a single binary for Linux and macOS (x64 and arm64) and Android (arm64, in Termux). No runtime is needed.
 
 ### Option 1: Quick Install Script (Recommended)
 
@@ -50,7 +50,7 @@ sudo mv mock-sso /usr/local/bin/
 ```
 
 Available binaries: `mock-sso-linux-x64`, `mock-sso-linux-arm64`, `mock-sso-macos-x64`,
-`mock-sso-macos-arm64`
+`mock-sso-macos-arm64`, `mock-sso-android-arm64`
 
 ### Update
 

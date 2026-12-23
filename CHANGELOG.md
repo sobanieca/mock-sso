@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9
+
+- A binary for Android on arm64, so mock-sso runs in Termux. The install script and `mock-sso update` pick
+  it. The arm64 Linux binary did not start there (`Could not find a PHDR: broken executable?`).
+
 ## 0.1.8
 
 - The user interface is built with imp 0.1.20.

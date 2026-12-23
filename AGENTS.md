@@ -147,7 +147,8 @@ answered right away with the answer set through `/api/agent`.
 ## Publishing
 
 - When updating the version update `Cargo.toml` and add a `CHANGELOG.md` entry
-- Every push to `main` builds binaries for Linux (musl, static) and macOS (x64/arm64) and
+- Every push to `main` builds binaries for Linux (musl, static), macOS (x64/arm64) and
+  Android (arm64, for Termux, run in CI with the linker of Android 16) and
   publishes them as GitHub release `v<version>` (version from `Cargo.toml`). `install.sh` and
   `mock-sso update` download these release assets, so their names (`mock-sso-linux-x64`, ...)
   must not change
