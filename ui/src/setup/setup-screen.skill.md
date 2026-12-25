@@ -8,5 +8,4 @@ Takes no props. Reads `mocksso.info` and shows a loader while it is `undefined`.
 Connect (issuer, endpoints, the `oidcLaunch` form of a third-party initiated sign-in, client,
 public key) and SAML 2.0 (metadata, entity ID, SSO URL, fingerprints, the `samlLaunch` form of an
 IdP-initiated sign-in, certificate). Every value is a `settingRow`; multi-line values are `codeBlock`s,
-which carry their own copy button. A tunnel start (`--tunnel`) shows the Tunnel tag, and a start with `--auth` the Secret URL tag
-and a note that every URL starts with the secret.
+which carry their own copy button. A tunnel start (`--tunnel`) shows the Tunnel tag.

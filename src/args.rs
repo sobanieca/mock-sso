@@ -10,9 +10,6 @@ pub struct Options {
     pub users_file: Option<String>,
     /// The users cannot be added, edited or removed.
     pub lock: bool,
-    /// Only requests with the secret of `~/.mock-sso/auth-secret` are
-    /// answered.
-    pub auth: bool,
     /// Sign-ins answer right away with the answer set by the agent commands,
     /// with no login page. Not kept with the options of the last start.
     pub agent: bool,
@@ -70,7 +67,6 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
         tunnel: None,
         users_file: None,
         lock: false,
-        auth: false,
         agent: false,
     };
     let mut tunnel = None;
@@ -92,8 +88,6 @@ pub fn parse(args: &[String]) -> Result<Options, String> {
             options.users_file = Some(value?);
         } else if args[index] == "--lock" {
             options.lock = true;
-        } else if args[index] == "--auth" {
-            options.auth = true;
         } else if args[index] == "--agent" {
             options.agent = true;
         } else {
@@ -130,16 +124,13 @@ mod tests {
             "--users",
             "u.json",
             "--lock",
-            "--auth",
         ]))
         .unwrap();
         assert_eq!(options.port, 3000);
         assert_eq!(options.tunnel.as_deref(), Some("https://abc.example.com"));
         assert_eq!(options.users_file.as_deref(), Some("u.json"));
         assert!(options.lock);
-        assert!(options.auth);
         assert!(!parse(&args(&[])).unwrap().lock);
-        assert!(!parse(&args(&[])).unwrap().auth);
         assert!(parse(&args(&["--users", "a.json", "--users", "b.json"])).is_err());
         assert!(!options.agent);
         assert!(parse(&args(&["--agent"])).unwrap().agent);
@@ -151,6 +142,13 @@ mod tests {
                 .tunnel
                 .as_deref(),
             Some("http://95.216.245.98:30185")
+        );
+        assert_eq!(
+            parse(&args(&["--tunnel", "https://abc.example.com/s3cret/"]))
+                .unwrap()
+                .tunnel
+                .as_deref(),
+            Some("https://abc.example.com/s3cret")
         );
         assert_eq!(parse(&args(&["--tunnel", ""])).unwrap().tunnel, None);
         assert_eq!(parse(&args(&["--tunnel="])).unwrap().tunnel, None);

@@ -175,7 +175,6 @@ const header = (info) =>
       { gap: 2, verticalAlign: 'center', wrap: true },
       heading({ level: 1 }, 'Connect your app'),
       info.tunnel ? tag({ color: 'green' }, 'Tunnel') : tag({ color: 'indigo' }, 'Local'),
-      info.auth ? tag({ color: 'amber' }, 'Secret URL') : null,
       tag({ size: 'sm' }, `v${info.version}`),
     ),
     text(
@@ -190,14 +189,8 @@ const header = (info) =>
       ? null
       : text(
           { tone: 'secondary', size: 'sm' },
-          `To test an app on the internet, start a tunnel to port ${info.port} and run mock-sso -p ${info.port} --tunnel <public url> --auth. For HTTPS, use a tunnel that serves HTTPS and pass its https:// URL.`,
+          `To test an app on the internet, start a tunnel to port ${info.port} and run mock-sso -p ${info.port} --tunnel <public url>. For HTTPS, use a tunnel that serves HTTPS and pass its https:// URL.`,
         ),
-    info.auth
-      ? text(
-          { tone: 'secondary', size: 'sm' },
-          'Every URL starts with a secret (--auth): a request without it is dropped with no answer. Anyone with these URLs can sign in as any user, so share them only with your app.',
-        )
-      : null,
   )
 
 export const setupScreen = component('mock-sso-setup-screen', {

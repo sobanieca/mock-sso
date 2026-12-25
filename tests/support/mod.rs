@@ -117,25 +117,12 @@ impl Server {
         server
     }
 
-    /// The secret of `--auth`, once a start with it made one.
-    pub fn auth_secret(&self) -> Option<String> {
-        std::fs::read_to_string(self.home.join(".mock-sso/auth-secret"))
-            .ok()
-            .map(|secret| secret.trim().to_string())
-    }
-
     /// Answers once the key is loaded: the port is bound before that.
     fn is_ready(&self) -> bool {
         let Ok(mut stream) = TcpStream::connect(("127.0.0.1", self.port)) else {
             return false;
         };
-        let cookie = self
-            .auth_secret()
-            .map(|secret| format!("Cookie: mock-sso-auth={secret}\r\n"))
-            .unwrap_or_default();
-        let request = format!(
-            "GET /api/info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{cookie}\r\n"
-        );
+        let request = "GET /api/info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
         let mut raw = Vec::new();
         stream.write_all(request.as_bytes()).is_ok()
             && stream.read_to_end(&mut raw).is_ok()

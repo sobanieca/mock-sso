@@ -59,8 +59,6 @@ cargo smoke           # Start mock-sso on a free port and run scripts/smoke-test
   and reads XML, and writes an edited response back in canonical form
 - `src/store.rs` - in-memory tables with a time to live: sign-ins waiting for the login page,
   the grants of responses being edited, codes, refresh tokens, playground responses
-- `src/auth.rs` - `--auth`: the secret in `~/.mock-sso/auth-secret`, and which requests carry it
-  (the first segment of the path, or the cookie it sets); `app::serve` closes the others unanswered
 - `src/delivery.rs` - how a finished sign-in goes back: a redirect or a form post
 - `src/agent.rs` - agent mode (`--agent`): the answer in memory that every sign-in gets right
   away, its edits of the response, and the last sign-ins; `src/agent_commands.rs` - the
@@ -126,12 +124,9 @@ answered right away with the answer set through `/api/agent`.
 - mock-sso is for testing. It has no passwords and accepts any client: never present it as a real
   identity provider
 - It listens on `127.0.0.1` only. A tunnel is the one way to expose it, and it prints a warning
-- With `--auth` (`src/auth.rs`) a request is answered only with the secret as the first segment of
-  its path, which is in the base URL, or in the cookie such a request sets; any other connection
-  is closed with no answer (the handler of `src/http` returns `None`)
 - It serves plain HTTP: HTTPS comes from a tunnel that serves it, never from mock-sso
 - Everything mock-sso keeps is in `~/.mock-sso` (no XDG folders): the binary in `bin/`, the
-  signing key and the `--auth` secret with mode `0600`, the update check, the users of each port in
+  signing key with mode `0600`, the update check, the users of each port in
   `users/`
 - Codes work once and expire; PKCE is verified when the request has a challenge
 

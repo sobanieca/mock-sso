@@ -2,7 +2,6 @@ mod agent;
 mod agent_commands;
 mod app;
 mod args;
-mod auth;
 mod base64;
 mod certificate;
 mod colors;
@@ -118,25 +117,12 @@ fn serve(given: &[String]) {
             settings::data_dir().unwrap_or_default().display()
         );
     }
-    let secret = options
-        .auth
-        .then(auth::load_or_generate)
-        .transpose()
-        .unwrap_or_else(|message| fail(&message));
-    let secret_path = secret
-        .as_ref()
-        .map(|secret| format!("/{secret}"))
-        .unwrap_or_default();
-    let local_url = format!("http://localhost:{}{secret_path}", options.port);
-    let base_url = match &options.tunnel {
-        Some(tunnel) => format!("{tunnel}{secret_path}"),
-        None => local_url.clone(),
-    };
+    let local_url = format!("http://localhost:{}", options.port);
+    let base_url = options.tunnel.clone().unwrap_or_else(|| local_url.clone());
     context::init(Context {
         base_url: base_url.clone(),
         port: options.port,
         tunnel: options.tunnel.is_some(),
-        auth: secret,
         keys,
         users,
     });
@@ -157,34 +143,19 @@ fn serve(given: &[String]) {
     let locked = if users.locked() { " (locked)" } else { "" };
     println!("  Users file      {}{locked}", users.path().display());
     println!();
-    let who = match options.auth {
-        true => {
-            "Requests without the secret are dropped; anyone with this URL can sign in as any user."
-        }
-        false => {
-            "Anyone who reaches it can sign in as any user: --auth answers only URLs with a secret."
-        }
-    };
     if options.tunnel.is_some() {
         println!(
             "{}",
-            colors::yellow(&format!("Tunnel: every URL uses {base_url}. {who}"))
+            colors::yellow(&format!(
+                "Tunnel: every URL uses {base_url}. Anyone who reaches it can sign in as any user, tunnelr --secret-path hides it from strangers."
+            ))
         );
     } else {
         println!("Use -p <port> to change the port, --tunnel <url> behind a public tunnel");
     }
-    if options.auth {
-        println!(
-            "Auth: the secret is kept in {}, delete it for a new one",
-            settings::data_dir()
-                .unwrap_or_default()
-                .join("auth-secret")
-                .display()
-        );
-    }
 
     update::check_in_background();
-    http::serve(listener, app::serve);
+    http::serve(listener, app::handle);
 }
 
 fn main() {

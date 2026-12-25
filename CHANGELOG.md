@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Breaking change: `--auth` is removed. Hiding a public address is the job of the tunnel:
+  `tunnelr --secret-path` (0.7.0) prints an address with a secret and drops every request without
+  it. Pass that address to mock-sso, `--tunnel http://1.2.3.4:30185/<secret>`, and every URL carries
+  the secret as before. `~/.mock-sso/auth-secret` is no longer used and can be deleted.
+
 ## 0.1.9
 
 - A binary for Android on arm64, so mock-sso runs in Termux. The install script and `mock-sso update` pick

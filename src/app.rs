@@ -1,24 +1,8 @@
 //! Routing: OpenID Connect, SAML, the API of the user interface, and the
 //! user interface as the fallback.
 
-use crate::auth::{self, Admission};
 use crate::endpoints::{self, cors};
 use crate::http::{Body, Request, Response};
-
-/// Every request: with `--auth`, only one with the secret is answered.
-pub fn serve(request: &mut Request) -> Option<Response> {
-    let context = crate::context::get();
-    let Some(secret) = &context.auth else {
-        return Some(handle(request));
-    };
-    let https = context.base_url.starts_with("https://");
-    match auth::admit(request, secret) {
-        Admission::Refused => None,
-        Admission::Cookie => Some(handle(request)),
-        Admission::Path => Some(auth::with_cookie(handle(request), secret, https)),
-        Admission::Home => Some(auth::with_cookie(Response::redirect("/"), secret, https)),
-    }
-}
 
 fn method_not_allowed() -> Response {
     Response::text(405, "Method Not Allowed")

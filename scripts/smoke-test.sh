@@ -9,8 +9,7 @@
 # Usage: scripts/smoke-test.sh [base-url]     (default http://localhost:9090)
 #
 # The base URL is the one mock-sso prints: http://localhost:<port>, or the
-# --tunnel URL to check that the tunnel works end to end, followed by
-# /<secret> with --auth.
+# --tunnel URL to check that the tunnel works end to end.
 # Needs curl, openssl and python3. With xmlsec1 installed, it also checks the
 # SAML signatures with xmlsec.
 
@@ -111,9 +110,8 @@ if ! curl -sf "$BASE/api/info" -o "$WORK/info.json"; then
 fi
 pass "server info answers (mock-sso $(json "$WORK/info.json" 'd["version"]'))"
 
-# With --auth, $BASE/ sets the cookie of the secret and redirects to /.
 check "the setup page is served" \
-  bash -c "curl -sfL -c /dev/null '$BASE/' | grep -q '<div id=\"app\">'"
+  bash -c "curl -sf '$BASE/' | grep -q '<div id=\"app\">'"
 
 # --- OpenID Connect discovery and keys --------------------------------------
 

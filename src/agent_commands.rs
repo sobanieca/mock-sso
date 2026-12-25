@@ -1,7 +1,7 @@
 //! The agent commands: `mock-sso user|error|cancel|response|status|reset`
 //! set and show the answer of a mock-sso started with `--agent`, through
 //! `/api/agent` on `localhost:<port>`. The port is `-p`, else the one of the
-//! last start. The secret of `--auth`, when one was made, goes with them.
+//! last start.
 
 use crate::args::DEFAULT_PORT;
 use crate::json::{self, Object, Value};
@@ -204,11 +204,8 @@ fn request(port: u16, method: &str, body: Option<&Object>) -> Result<Reply, Stri
     let body = body
         .map(|body| json::stringify(&Value::Object(body.clone())))
         .unwrap_or_default();
-    let cookie = crate::auth::read()
-        .map(|secret| format!("Cookie: {}={secret}\r\n", crate::auth::COOKIE))
-        .unwrap_or_default();
     let head = format!(
-        "{method} /api/agent HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n{cookie}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        "{method} /api/agent HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
         body.len()
     );
     stream

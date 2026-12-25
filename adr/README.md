@@ -11,7 +11,6 @@ field. When a decision changes, replace the file. When it is dropped, delete the
 | [macos-x64-on-an-intel-runner](macos-x64-on-an-intel-runner.md) | the macOS x64 binary is built on `macos-15-intel`, not on the scarce arm64 runners |
 | [signing-key-in-the-mock-sso-folder](signing-key-in-the-mock-sso-folder.md) | one RSA key and certificate, made once, kept in `~/.mock-sso` |
 | [one-base-url-and-the-tunnel-flag](one-base-url-and-the-tunnel-flag.md) | every URL starts with `localhost:<port>` or the `--tunnel` URL; HTTPS comes from the tunnel |
-| [a-secret-in-the-path-with-the-auth-flag](a-secret-in-the-path-with-the-auth-flag.md) | `--auth`: only `<base>/<secret>/...` or its cookie is answered, other connections are closed |
 | [last-command-in-the-mock-sso-folder](last-command-in-the-mock-sso-folder.md) | a plain `mock-sso` starts with the options of the last start |
 
 ## Protocols

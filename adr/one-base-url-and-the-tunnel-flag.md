@@ -9,8 +9,7 @@ and apps compare it.
 ## Decision
 
 **Every URL mock-sso hands out starts with one base URL: `http://localhost:<port>`, or the
-address passed with `--tunnel`, followed by `/<secret>` with `--auth` (see
-`a-secret-in-the-path-with-the-auth-flag.md`). An address without a scheme, such as `1.2.3.4:30185` of a TCP
+address passed with `--tunnel`. An address without a scheme, such as `1.2.3.4:30185` of a TCP
 tunnel (tunnelr), is `http://`. mock-sso serves plain HTTP only: HTTPS comes from a tunnel that
 serves it, passed with its `https://` address.**
 
@@ -19,7 +18,11 @@ serves it, passed with its `https://` address.**
 - Redirects inside mock-sso (to the login page, the error page) are relative, so the browser stays
   on the address it used.
 - mock-sso listens on `127.0.0.1` only; the tunnel client connects there. With `--tunnel` it
-  warns that anyone who reaches the tunnel can sign in, unless `--auth` hides it.
+  warns that anyone who reaches the tunnel can sign in.
+- Keeping strangers out is the job of the tunnel, not of mock-sso: `tunnelr --secret-path` lets in
+  only requests under `/<secret>` and takes the secret out of the path. The `--tunnel` address may
+  have a path, so `--tunnel <address>/<secret>` puts it in every URL, and requests from `localhost`
+  need no secret.
 - mock-sso does not terminate TLS. It once did (`--ssl`, with its own certificate authority), and
   every machine that called it had to trust that authority: the browser, the server of the app,
   and the runtimes that keep their own lists. A tunnel that serves HTTPS with a publicly trusted

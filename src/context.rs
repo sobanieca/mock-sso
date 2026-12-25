@@ -7,13 +7,10 @@ use std::sync::OnceLock;
 
 pub struct Context {
     /// The address apps and browsers reach mock-sso at, without a trailing
-    /// slash: `http://localhost:<port>`, or the `--tunnel` URL, followed by
-    /// `/<secret>` with `--auth`.
+    /// slash: `http://localhost:<port>`, or the `--tunnel` URL.
     pub base_url: String,
     pub port: u16,
     pub tunnel: bool,
-    /// The secret of `--auth`.
-    pub auth: Option<String>,
     pub keys: Keys,
     pub users: UserList,
 }
