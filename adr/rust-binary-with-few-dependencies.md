@@ -15,7 +15,9 @@ An identity provider needs RSA signatures, which are not worth writing by hand.
   static musl targets with no C toolchain.
 - `sha1` only gives the SHA-1 fingerprint of the certificate, which older service providers ask for.
 - `flate2` inflates the `SAMLRequest` of the HTTP-Redirect binding.
-- `getrandom` gives codes, tokens and ids. `ureq` downloads releases for `mock-sso update`.
+- `getrandom` gives codes, tokens and ids. `ureq` downloads releases for `mock-sso update`,
+  with TLS by `rustls` and `aws-lc-rs`, the default of both: `rustls` deprecated `ring`, which has no
+  post-quantum key exchange.
 - HTTP, JSON, base64, DER, XML escaping and the `AuthnRequest` reader are small modules with tests.
 - The crypto crates run optimized in the dev profile, so tests do not wait on a debug build of RSA.
 

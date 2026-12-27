@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Dependency updates. `mock-sso update` downloads with TLS by `aws-lc-rs`, which has post-quantum key
+  exchange.
+
 ## 0.2.0
 
 - Breaking change: `--auth` is removed. Hiding a public address is the job of the tunnel:
